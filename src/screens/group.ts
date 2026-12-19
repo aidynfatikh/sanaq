@@ -1,21 +1,28 @@
-import { act, avatar, back, copyButton, openDialog, percent, qr, screen, t, timeLeft } from '../app'
-import { envelope, h, icon } from '../dom'
-import { HOLDERS, type Member, type Poll } from '../records'
-import { addDemos, groups, leaveGroup, me, resultOf, runsDemos, startPoll, status, type KnownGroup } from '../store'
+import { act, avatar, back, copyButton, header, openDialog, qr, screen, t } from '../app'
+import { h } from '../dom'
+import { HOLDERS, type Member } from '../records'
+import { addDemos, groups, leaveGroup, me, myGroups, runsDemos, startPoll, type KnownGroup } from '../store'
 import { join } from './account'
+import { lists } from './votes'
 
 const DEMO_NAMES = ['Aigerim', 'Timur', 'Dana', 'Marat', 'Saule']
 const inviteLink = (g: KnownGroup) => `${location.origin}${location.pathname}#g/${g.id}`
+
+/** Every group. Phones only: the sidebar already lists them on wide screens. */
+export function groupList() {
+  const x = t(), add = h('a', { class: 'button gold', href: '#new' }, x.newGroup)
+  return screen(header(x.groups, myGroups().length > 0 && add),
+    myGroups().length ? h('ul', { class: 'rows' }, ...myGroups().map((g) => h('li', {}, h('a', { class: 'row', href: `#g/${g.id}` }, avatar(g.id, g.name),
+      h('span', { class: 'what' }, h('b', {}, g.name), h('small', {}, x.people(groups.get(g.id)?.members.size ?? 0)))))))
+      : h('div', { class: 'empty' }, h('p', {}, x.noGroups), add))
+}
 
 /** Shared start of every group screen: still loading, gone, offline, or not a member yet. */
 export function enter(id: string): { g: KnownGroup } | { view: Node[] } {
   const g = groups.get(id), x = t()
   if (g && !g.missing && !g.offline) return { g }
-  return { view: screen('light', back('#', x.back), g ? h('p', { class: 'problem' }, g.missing ? x.missing : x.offline) : undefined) }
+  return { view: screen(back('#', x.votesTitle), h('div', { class: 'empty' }, h('p', {}, !g ? x.loading : g.missing ? x.missing : x.offline))) }
 }
-
-const demoButton = (g: KnownGroup) => !runsDemos(g.id) && h('button', { type: 'button', class: 'button quiet', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, t().addDemo)
-const inviteBox = (g: KnownGroup) => h('div', { class: 'invitebox' }, h('div', { class: 'qrbox' }, qr(inviteLink(g))), copyButton(inviteLink(g), 'button gold'))
 
 export function group(id: string) {
   const found = enter(id)
@@ -23,50 +30,40 @@ export function group(id: string) {
   const { g } = found, x = t(), mine = me(id)
   if (!mine || !g.members.has(mine.id)) return join(g)
   const people = [...g.members.values()], ready = people.length >= HOLDERS
-  const order = { vote: 0, key: 0, voted: 1, open: 1, waiting: 2, done: 3, few: 4 }
-  const polls = [...g.polls].sort((a, b) => order[status(g, a)] - order[status(g, b)])
-  const members = () => openDialog(x.people(people.length),
-    h('ul', { class: 'people' }, ...people.map((m) => person(m, mine.id))),
-    h('button', { type: 'button', class: 'text', onclick: (e: Event) => { (e.currentTarget as HTMLElement).closest('dialog')!.close(); leaveGroup(id); location.hash = '#' } }, x.leave))
-  return screen('light', back('#', x.back),
-    h('header', { class: 'head' },
-      h('div', {}, h('h1', {}, g.name),
-        h('button', { type: 'button', class: 'faces', 'aria-label': x.people(people.length), onclick: members }, ...people.slice(0, 6).map((m) => avatar(m.id, m.name)), h('span', {}, x.people(people.length)))),
-      ready && h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'button quiet', onclick: () => openDialog(x.inviteTitle, inviteBox(g)) }, x.invite),
-        h('a', { class: 'button gold', href: `#g/${id}/new` }, x.newVote))),
-    !ready ? h('section', { class: 'welcome' }, inviteBox(g), h('div', {}, h('h2', {}, x.inviteTitle), h('p', { class: 'soft' }, x.needThree), demoButton(g)))
-      : polls.length ? h('ul', { class: 'polls' }, ...polls.map((p) => row(g, p)))
-      : h('section', { class: 'welcome first' }, envelope(true), h('div', {}, h('h2', {}, x.firstVote), h('a', { class: 'button gold', href: `#g/${id}/new` }, x.newVote))))
+  const invite = () => openDialog(x.invite, h('div', { class: 'qrbox' }, qr(inviteLink(g))), copyButton(inviteLink(g), 'button gold'))
+  let sure = false
+  return screen(
+    header(g.name,
+      h('button', { type: 'button', class: `button ${ready ? 'quiet' : 'gold'}`, onclick: invite }, x.invite),
+      ready && h('a', { class: 'button gold', href: `#g/${id}/new` }, x.newVote)),
+    !ready ? h('p', { class: 'notice' }, x.needThree(HOLDERS - people.length)) : g.polls.length ? lists(g.polls.map((p) => ({ g, p })), false) : h('p', { class: 'notice' }, x.noVotes),
+    h('section', {}, h('h2', {}, x.people(people.length)),
+      h('ul', { class: 'rows' }, ...people.map((m) => person(m, mine.id))),
+      h('div', { class: 'links' },
+        !runsDemos(g.id) && h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, x.addDemo),
+        h('button', { type: 'button', class: 'text danger', onclick: (e: Event) => {
+          if (!sure) { sure = true; (e.currentTarget as HTMLElement).textContent = x.leaveSure; return }
+          leaveGroup(id)
+          location.hash = '#'
+        } }, x.leave))))
 }
 
 export const person = (m: Member, mine: string, ...extra: (Node | false)[]) =>
-  h('li', {}, avatar(m.id, m.name), h('span', {}, m.name, m.id === mine && h('small', {}, t().you), m.demo && h('small', {}, t().demo)), ...extra)
-
-function row(g: KnownGroup, p: Poll) {
-  const x = t(), s = status(g, p), result = s === 'done' ? resultOf(g, p) : undefined
-  const chip = { vote: x.stVote, key: x.stKey, voted: x.stVoted, open: x.stOpen, waiting: x.stWaiting, few: x.stFew, done: x.stDone }[s]
-  let end: Node = h('span', { class: `chip ${s}` }, chip)
-  if (result) {
-    const sum = result.totals.reduce((a, b) => a + b, 0), top = Math.max(...result.totals)
-    const label = !result.ok ? x.bad : result.totals.filter((n) => n === top).length > 1 ? x.tie : p.options[result.totals.indexOf(top)]
-    end = h('span', { class: `won${result.ok ? '' : ' wrong'}` }, h('b', {}, label), result.ok && sum > 0 && h('span', {}, percent(top / sum)), icon(result.ok ? 'ok' : 'bad'))
-  }
-  return h('li', {}, h('a', { class: 'poll', href: `#g/${g.id}/${p.id}` },
-    h('span', { class: 'what' }, h('b', {}, p.question), h('small', {}, [x.voted(p.voted.length, g.members.size), !p.closed && timeLeft(p.ends)].filter(Boolean).join(' · '))), end))
-}
+  h('li', { class: 'row person' }, avatar(m.id, m.name), h('span', { class: 'what' }, h('b', {}, m.name, m.id === mine && h('small', {}, t().you), m.demo && h('small', {}, t().demo))), ...extra)
 
 // ---- starting a vote ----
 
 const HOURS = [1, 24, 72, 168]
-let draft: { group: string; question: string; options: string[]; hours: number; holders?: string[] } = { group: '', question: '', options: ['', ''], hours: 24 }
+interface Draft { group: string; question: string; options: string[]; hours: number; holders?: string[] }
+const blank = (): Draft => ({ group: '', question: '', options: ['', ''], hours: 24 })
+let draft = blank()
 
 export function newPoll(id: string, redraw: () => void) {
   const found = enter(id)
   if ('view' in found) return found.view
   const { g } = found, x = t(), mine = me(id)
   if (!mine || !g.members.has(mine.id) || g.members.size < HOLDERS) return group(id)
-  if (draft.group !== id) draft = { group: id, question: '', options: ['', ''], hours: 24 }
+  if (draft.group !== id) draft = { ...draft, group: id, holders: undefined }
   const people = [...g.members.values()].sort((a, b) => Number(a.demo) - Number(b.demo))
   // You first, then real people before demo ones.
   draft.holders ??= [mine.id, ...people.map((m) => m.id).filter((m) => m !== mine.id)].slice(0, HOLDERS)
@@ -74,17 +71,20 @@ export function newPoll(id: string, redraw: () => void) {
   const type = (value: string, placeholder: string, max: number, set: (v: string) => void, label: string) =>
     h('input', { required: true, maxlength: max, autocomplete: 'off', value, placeholder, 'aria-label': label, oninput: (e: Event) => set((e.target as HTMLInputElement).value) })
   const times = [x.hour, x.day, x.days, x.week]
-  return screen('light', back(`#g/${id}`, g.name, true), h('form', { class: 'form wide', onsubmit: (e: Event) => {
+  const choices = myGroups().filter((o) => (groups.get(o.id)?.members.size ?? 0) >= HOLDERS)
+  return screen(back(`#g/${id}`, g.name), header(x.newVote), h('form', { class: 'form', onsubmit: (e: Event) => {
     e.preventDefault()
     const options = draft.options.map((o) => o.trim()).filter(Boolean)
     if (!draft.question.trim() || options.length < 2 || new Set(options).size !== options.length || holders.length !== HOLDERS) return
     act(e, async () => {
       const pid = await startPoll(g, { question: draft.question.trim(), options, holders: holders.map((i) => g.members.get(i)!), ends: Math.floor(Date.now() / 1000) + draft.hours * 3600 })
-      draft.group = ''
+      draft = blank()
       location.hash = `#g/${id}/${pid}`
     })
   } },
-    h('label', { class: 'field big' }, h('span', {}, x.ask), type(draft.question, x.askExample, 140, (v) => { draft.question = v }, x.ask)),
+    choices.length > 1 && h('label', { class: 'field' }, h('span', {}, x.group), h('select', { onchange: (e: Event) => { location.hash = `#g/${(e.target as HTMLSelectElement).value}/new` } },
+      ...choices.map((o) => h('option', { value: o.id, selected: o.id === id }, o.name)))),
+    h('label', { class: 'field' }, h('span', {}, x.ask), type(draft.question, '', 140, (v) => { draft.question = v }, x.ask)),
     h('fieldset', { class: 'field' }, h('legend', {}, x.options),
       ...draft.options.map((o, i) => h('div', { class: 'opt' }, type(o, x.option(i + 1), 60, (v) => { draft.options[i] = v }, x.option(i + 1)),
         draft.options.length > 2 && h('button', { type: 'button', 'aria-label': `${x.remove}: ${x.option(i + 1)}`, onclick: () => { draft.options.splice(i, 1); redraw() } }, '×'))),

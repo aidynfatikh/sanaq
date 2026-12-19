@@ -61,16 +61,6 @@ async function start(id: string) {
   changed()
 }
 
-/** Puts changed numbers for one question through the same check as the real ones. */
-export async function checkForged(check: Check, question: number, change: (p: Proposal) => void): Promise<{ forged: Proposal; result: ProposalResult }> {
-  const data = structuredClone(check.data!)
-  const forged = data.summary.proposals.find((p) => p.id === question)!
-  change(forged)
-  let result!: ProposalResult
-  await runWorkers(data, [question], (r) => { result = r })
-  return { forged, result }
-}
-
 export function verdict(check: Check) {
   const { round, summary, shares } = check.data!
   const options = [...check.results.values()].flatMap((r) => r.options)

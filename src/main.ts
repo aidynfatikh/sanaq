@@ -1,12 +1,11 @@
 import '@fontsource-variable/onest/wght.css'
-import '@fontsource-variable/geologica/wght.css'
 import './style.css'
-import { onRender, render } from './app'
-import { account, newGroup, restore } from './screens/account'
-import { checker } from './screens/checker'
-import { grant, home } from './screens/grants'
-import { group, newPoll } from './screens/group'
+import { navigation, onRender, render } from './app'
+import { newGroup, restore, settings } from './screens/account'
+import { checker, zcash } from './screens/checker'
+import { group, groupList, newPoll } from './screens/group'
 import { poll } from './screens/poll'
+import { votes } from './screens/votes'
 import { demoStep, me, myGroups, onChange, sync } from './store'
 
 const ID = /^[0-9a-f]{32}$/
@@ -15,19 +14,20 @@ function view(): Node[] {
   const [page, id = '', extra = ''] = location.hash.slice(1).split('/')
   if (page === 'g' && ID.test(id)) return extra === 'new' ? newPoll(id, render) : ID.test(extra) ? poll(id, extra, render) : group(id)
   if (page === 'new') return newGroup()
-  if (page === 'me') return account()
+  if (page === 'groups') return groupList()
+  if (page === 'me') return settings()
   if (page === 'restore') return restore(id)
+  if (page === 'zcash') return zcash()
   if (page === 'check') return checker(id)
-  if (page === 'grant' && /^\d{1,3}$/.test(id)) return grant(Number(id), extra === 'rig')
-  return home()
+  return votes()
 }
 
 const app = document.getElementById('app')!
 onRender(() => app.replaceChildren(...view()))
 
 const current = () => /^#g\/([0-9a-f]{32})/.exec(location.hash)?.[1]
-/** New data must not redraw a page someone is typing in. */
-const typing = () => !!app.querySelector('main form')
+/** Pages that group news must not redraw: ones being typed in, and Zcash votes, which update themselves. */
+const steady = () => !!app.querySelector('main form, main .checks')
 
 /** Where the focused element sits in the page, so focus can return there after a redraw. */
 function focusPath(): number[] | undefined {
@@ -38,7 +38,12 @@ function focusPath(): number[] | undefined {
   return path
 }
 function refresh() {
-  if (typing()) return
+  if (steady()) {
+    const [side, bar] = navigation() as Element[]
+    app.querySelector('.side')!.replaceWith(side)
+    app.querySelector('.tabbar')!.replaceWith(bar)
+    return
+  }
   const path = focusPath(), was = document.activeElement?.tagName
   render()
   const el = path?.reduce<Element | undefined>((at, i) => at?.children[i], app)

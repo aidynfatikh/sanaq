@@ -21,9 +21,9 @@ Category: Governance & Coordination
 
 - **Account:** type a name. The secret key is made on your device. A private link moves the account to another device.
 - **Groups:** create one and share its invite link or QR code.
-- **Votes:** a question, 2 to 5 options, a deadline, and three members who hold the keys. Members see who has voted, never what they chose.
-- **Counting:** sealed votes are added up without being opened. The total opens only after all three key holders turn their keys. Every member's device then recounts the vote itself.
-- **Zcash:** a built-in group with Zcash's real coinholder votes, checked in your browser. "Try to rig it" swaps a real result and shows it being caught.
+- **Votes:** a question, 2 to 5 options, a deadline, and three members who open the result (the key holders). Members see who has voted, never what they chose. The front page lists every vote in your groups, with the ones waiting for you first.
+- **Counting:** encrypted votes are added up without being opened. The total opens only after all three key holders press "Open result". Every member's device then recounts the vote itself.
+- **Zcash votes:** Zcash's real coinholder votes, running and finished. Opening a finished one checks every total in your browser; each question expands to show the full result.
 
 To try it alone, create a group and press "Add demo members". They run in your browser, vote at random and are always labelled "demo".
 
@@ -34,7 +34,7 @@ To try it alone, create a group and press "Add demo members". They run in your b
 3. Combines the decryption shares and compares the outcome with the published total.
 4. Asks every public vote server for the same result and reports any difference.
 
-**How a group vote is checked.** Every member, vote, ballot and key turn is signed, and a vote's id is a fingerprint of its question, options, deadline and keys. Each device checks that every ballot comes from a member, counts once and picks exactly one option, then checks each key holder's proof. The server is only a notice board.
+**How a group vote is checked.** Every member, vote, ballot and opening step is signed, and a vote's id is a fingerprint of its question, options, deadline and keys. Each device checks that every ballot comes from a member, counts once and picks exactly one option, then checks each key holder's proof. The server is only a notice board.
 
 ## 3. Zcash Integration
 
@@ -68,9 +68,9 @@ To deploy your own copy to Cloudflare (free plan): run `npx wrangler login` and 
 npm test
 ```
 
-The tests use two real votes saved in `test/fixtures`, so they work offline. Expected result: 26 tests pass. They confirm every real total, and check that these are caught: a total changed by the smallest unit, swapped totals, votes invented for an empty option, a hidden total, a forged proof, a validator counted twice, a replaced ciphertext, a replaced vote key, and a signature reused for another vote. For group votes they also cover double votes, outsiders, stolen and changed votes, a ballot for two options or none, a removed vote, a dishonest or missing key holder, a changed question, and opening a vote with too few keys.
+The tests use two real votes saved in `test/fixtures`, so they work offline. Expected result: 25 tests pass. They confirm every real total, and check that these are caught: a total changed by the smallest unit, swapped totals, votes invented for an empty option, a hidden total, a forged proof, a validator counted twice, a replaced ciphertext, a replaced vote key, and a signature reused for another vote. For group votes they also cover double votes, outsiders, stolen and changed votes, a ballot for two options or none, a removed vote, a dishonest or missing key holder, a changed question, and opening a vote with too few keys.
 
-To test by hand, open the app and wait for "Yes, all 37 results", then press "Try to rig it". Next, create a group, add demo members, start a vote, seal your vote, press "Close now" and turn your key.
+To test by hand, open "Zcash votes", choose "Grants, Q3 2026" and wait for "All 37 totals are correct". Next, create a group, add demo members, start a vote and cast yours. When everyone has voted, press "Close vote", then "Open result".
 
 ## 7. Project Limitations
 
@@ -83,7 +83,7 @@ To test by hand, open the app and wait for "Yes, all 37 results", then press "Tr
 - Question titles come from the vote servers. They are compared between servers but not proven.
 - Pinned keys were read from the organisers' public configuration on 19 December 2026. A new key needs a code update.
 - Signatures in the older v1 format are not counted. ZODL's signature on the Q3 2026 grants vote did not verify in any format we tried, so it is not shown; Valar Group's signature on that vote is valid.
-- Short question titles and their Russian and Kazakh translations are ours, not official. Hover over a title to see the original.
+- Short question titles and their Russian and Kazakh translations are ours, not official. Open a question to see the original.
 - A result shows the leading answer. For grants, both kinds of "Reject" are added together. It doesn't decide whether a grant is funded.
 - The code has not been audited.
 

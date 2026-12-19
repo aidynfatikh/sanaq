@@ -1,4 +1,4 @@
-// The app's frame: the sidebar, language, number formats and small shared pieces.
+// The app's frame: navigation, language, number formats and small shared pieces.
 import { encode } from 'uqr'
 import { h, icon } from './dom'
 import { LANGS, TEXT, type Lang } from './i18n'
@@ -13,6 +13,11 @@ function readLang(): Lang {
 }
 export const language = () => lang
 export const t = () => TEXT[lang]
+export function setLanguage(l: Lang) {
+  lang = l
+  try { localStorage.setItem('lang', l) } catch { /* storage blocked */ }
+  render()
+}
 
 let draw = () => {}
 export const onRender = (fn: () => void) => { draw = fn }
@@ -26,6 +31,10 @@ export function percent(share: number) {
   return new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 1 }).format(floored)
 }
 export const usd = (n: number) => `$${num(n)}`
+export function date(seconds: number) {
+  const d = new Date(seconds * 1000)
+  return lang === 'en' ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : d.toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
 export function timeLeft(ends: number) {
   const minutes = Math.max(1, Math.round((ends - Date.now() / 1000) / 60))
   return minutes < 60 ? t().minutesLeft(minutes) : minutes < 48 * 60 ? t().hoursLeft(Math.round(minutes / 60)) : t().daysLeft(Math.round(minutes / 1440))
@@ -34,43 +43,36 @@ export function timeLeft(ends: number) {
 const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) % 6
 export const avatar = (id: string, name: string) => h('span', { class: `avatar c${hue(id)}`, 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() ?? '?')
 
-export type Role = 'light' | 'grant'
-export function screen(role: Role, ...content: (Node | false | undefined)[]) {
+/** The sidebar, and the same places as a bar at the bottom on phones. */
+export function navigation(): Node[] {
   const x = t(), hash = location.hash, here = profile()
-  document.body.className = `${role}${hash === '' || hash === '#' ? ' root' : ''}`
   document.documentElement.lang = lang
   const total = myGroups().reduce((n, g) => n + toDo(groups.get(g.id)), 0)
   document.title = total ? `(${total}) Sanaq` : 'Sanaq'
-  const item = (href: string, active: boolean, art: Node, name: string, sub?: string, badge = 0) =>
-    h('a', { class: 'item', href, 'aria-current': active && 'page' }, art, h('span', {}, h('b', {}, name), !!sub && h('small', {}, sub)), badge > 0 && h('em', { 'aria-label': x.toDo(badge) }, String(badge)))
+  const at = /^#?$/.test(hash) ? 'votes' : /^#(zcash|check)/.test(hash) ? 'zcash' : /^#(me|restore)/.test(hash) ? 'settings' : 'groups'
+  const badge = (n: number) => n > 0 && h('em', { 'aria-label': x.toDo(n) }, String(n))
+  const places = [['votes', '#', x.votesTitle], ['groups', '#groups', x.groups], ['zcash', '#zcash', x.zcash], ['settings', '#me', x.settings]] as const
+  const link = ([key, href, label]: (typeof places)[number], current: boolean) =>
+    h('a', { class: `item ${key}`, href, 'aria-current': current && 'page' }, icon(key), h('span', {}, label), key === 'votes' && badge(total))
   return [
     h('aside', { class: 'side' },
-      h('a', { class: 'brand', href: '#' }, h('img', { src: '/icon.svg', alt: '', width: 34, height: 34 }), 'Sanaq'),
-      h('nav', {},
-        item('#zcash', /^(#?$|#zcash|#grant|#check)/.test(hash), h('span', { class: 'avatar z', 'aria-hidden': 'true' }, 'Z'), 'Zcash', x.realVotes),
-        myGroups().length > 0 && h('h2', {}, x.groups),
-        ...myGroups().map((g) => {
-          const known = groups.get(g.id)
-          return item(`#g/${g.id}`, hash.startsWith(`#g/${g.id}`), avatar(g.id, g.name), g.name, known && !known.offline ? x.people(known.members.size) : undefined, toDo(known))
-        }),
-        h('a', { class: 'item add', href: '#new', 'aria-current': hash === '#new' && 'page' }, h('span', { class: 'avatar plus', 'aria-hidden': 'true' }, '+'), h('span', {}, h('b', {}, x.newGroup)))),
-      h('div', { class: 'foot' },
-        h('a', { class: 'item', href: '#me', 'aria-current': hash === '#me' && 'page' }, avatar(here?.name ?? '', here?.name ?? '?'), h('span', {}, h('b', {}, here?.name ?? x.profile))),
-        h('div', { class: 'langs' }, ...(Object.keys(LANGS) as Lang[]).map((l) =>
-          h('button', { type: 'button', lang: l, 'aria-pressed': String(l === lang), onclick: () => {
-            lang = l
-            try { localStorage.setItem('lang', l) } catch { /* storage blocked */ }
-            render()
-            document.querySelector<HTMLElement>('.langs [aria-pressed="true"]')?.focus()
-          } }, LANGS[l]))))),
-    h('main', {}, ...content),
+      h('a', { class: 'brand', href: '#' }, h('img', { src: '/icon.svg', alt: '', width: 26, height: 26 }), 'Sanaq'),
+      h('nav', {}, link(places[0], at === 'votes'), link(places[2], at === 'zcash'),
+        h('h2', {}, x.groups),
+        ...myGroups().map((g) => h('a', { class: 'item', href: `#g/${g.id}`, 'aria-current': hash.startsWith(`#g/${g.id}`) && 'page' }, avatar(g.id, g.name), h('span', {}, g.name), badge(toDo(groups.get(g.id))))),
+        h('a', { class: 'item', href: '#new', 'aria-current': hash === '#new' && 'page' }, icon('add'), h('span', {}, x.newGroup))),
+      h('a', { class: 'item', href: '#me', 'aria-current': at === 'settings' && 'page' }, here ? avatar(here.name, here.name) : icon('settings'), h('span', {}, here?.name ?? x.settings))),
+    h('nav', { class: 'tabbar' }, ...places.map((p) => link(p[0] === 'zcash' ? ['zcash', p[1], 'Zcash'] : p, at === p[0]))),
   ]
 }
 
-/** A link back. On phones it is also the way to the list of groups. */
-export const back = (href: string, label: string, always = false) => h('a', { class: `back${always ? '' : ' phone'}`, href }, '← ', label)
+export const screen = (...content: (Node | false | undefined)[]): Node[] => [...navigation(), h('main', {}, ...content)]
 
-export const stamp = (ok: boolean, text: string) => h('p', { class: `stamp ${ok ? 'ok' : 'bad'}`, role: 'status' }, icon(ok ? 'ok' : 'bad'), text)
+export const back = (href: string, label: string) => h('a', { class: 'back', href }, '← ', label)
+export const header = (title: string, ...actions: (Node | false | undefined)[]) =>
+  h('header', { class: 'head' }, h('h1', {}, title), h('div', { class: 'actions' }, ...actions))
+
+export const stamp = (ok: boolean, text: string) => h('p', { class: `stamp ${ok ? 'ok' : 'bad'}` }, icon(ok ? 'ok' : 'bad'), text)
 
 export function copyButton(text: string, className: string) {
   const b = h('button', { type: 'button', class: className }, t().copy)
@@ -97,7 +99,7 @@ export function qr(url: string) {
 }
 
 export function openDialog(title: string, ...content: Node[]) {
-  const d = h('dialog', { 'aria-label': title }, h('h2', {}, title), ...content, h('button', { type: 'button', class: 'button dark', onclick: () => d.close() }, t().done)) as HTMLDialogElement
+  const d = h('dialog', { 'aria-label': title }, h('h2', {}, title), ...content, h('button', { type: 'button', class: 'button quiet', onclick: () => d.close() }, t().done)) as HTMLDialogElement
   d.addEventListener('close', () => d.remove())
   d.addEventListener('click', (e) => { if (e.target === d) d.close() })
   document.body.append(d)
@@ -119,16 +121,8 @@ export async function act(e: Event, action: () => Promise<unknown>) {
   button.disabled = false
 }
 
-/** A result: the winner in large type, then every option as a bar. */
-export function outcome(o: { question: string; options: { label: string; n: number }[]; ok: boolean; amount: (n: number) => string; verdict?: string; notes: (Node | false)[] }) {
-  const sum = o.options.reduce((n, x) => n + x.n, 0), top = Math.max(...o.options.map((x) => x.n))
-  const leaders = o.options.filter((x) => x.n === top)
-  const unknown = !o.ok && !sum // nothing could be opened, so there is no result to show
-  const winner = unknown ? '?' : leaders.length > 1 ? t().tie : leaders[0].label
-  return h('section', { class: `outcome ${o.ok ? '' : 'wrong'}` },
-    !!o.question && h('h1', { class: 'asked' }, o.question),
-    h('p', { class: `winner${winner.length > 8 ? ' long' : ''}` }, winner, !unknown && leaders.length === 1 && h('small', {}, percent(top / sum))),
-    !unknown && h('ul', { class: 'sides' }, ...o.options.map((x) => h('li', { class: x.n === top ? 'lead' : '' },
-      h('span', {}, x.label), h('span', { class: 'track', 'aria-hidden': 'true' }, h('i', { style: `width:${sum ? (x.n / sum) * 100 : 0}%` })), h('b', {}, o.amount(x.n))))),
-    h('div', { class: 'stamps' }, stamp(o.ok, o.verdict ?? (o.ok ? t().good : t().bad)), ...o.notes))
-}
+/** Every option with its share and amount. `share` is missing for abstentions. */
+export const bars = (options: { label: string; amount: string; share?: number; lead: boolean }[]) =>
+  h('ul', { class: 'bars' }, ...options.map((o) => h('li', { class: o.lead ? 'lead' : '' },
+    h('span', {}, o.label), h('span', {}, o.amount), h('b', {}, o.share === undefined ? '–' : percent(o.share)),
+    h('i', { class: 'track', 'aria-hidden': 'true' }, h('i', { style: `width:${(o.share ?? 0) * 100}%` })))))
