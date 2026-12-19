@@ -1,0 +1,385 @@
+{
+  "config_version": 1,
+  "vote_servers": [
+    {
+      "url": "https://prod.vote-chain-primary.valargroup.org",
+      "label": "valargroup"
+    },
+    {
+      "url": "https://ru.zcash.space",
+      "label": "ruzcash"
+    },
+    {
+      "url": "https://svote.zcashlabs.com",
+      "label": "Zcash Labs"
+    },
+    {
+      "url": "https://134-209-215-69.sslip.io",
+      "label": "ShieldedLabs"
+    },
+    {
+      "url": "https://mnval01.zcash.legends.sh",
+      "label": "Legends"
+    },
+    {
+      "url": "https://zvote-1.stardust.rest",
+      "label": "stardust-staking"
+    },
+    {
+      "url": "https://zvote.zodl.com",
+      "label": "zodl"
+    },
+    {
+      "url": "https://zvote.keplr.app",
+      "label": "Keplr"
+    },
+    {
+      "url": "https://zvote.zfnd.org",
+      "label": "ZF"
+    },
+    {
+      "url": "https://v.ombie.cash",
+      "label": "v.ombie.cash"
+    },
+    {
+      "url": "https://vote.atlasstaking.com",
+      "label": "Atlas Staking"
+    },
+    {
+      "url": "https://zvote.polkachu.com",
+      "label": "polkachu"
+    },
+    {
+      "url": "https://zvote.cros-nest.net",
+      "label": "Crosnest"
+    },
+    {
+      "url": "https://vote.infra.cypherpunk.com",
+      "label": "Cypherpunk"
+    }
+  ],
+  "pir_endpoints": [
+    {
+      "url": "https://lb-pir-primary.valargroup.org",
+      "label": "PIR primary"
+    },
+    {
+      "url": "https://lb-pir-backup.valargroup.org/",
+      "label": "PIR backup"
+    },
+    {
+      "url": "https://zpir-1.stardust.rest",
+      "label": "stardust-staking"
+    }
+  ],
+  "pir_layout": {
+    "pir_depth": 20,
+    "tier0_layers": 12,
+    "tier1_layers": 8,
+    "poly_len": 4096
+  },
+  "supported_versions": {
+    "pir": [
+      "v0"
+    ],
+    "vote_protocol": "v0",
+    "tally": "v0",
+    "vote_server": "v1"
+  },
+  "rounds": {
+    "079e624335f7f3f79f9ca7cff80453cbd93a8a3b19286bbd6cf7963db708af0f": {
+      "auth_version": 2,
+      "ea_pk": "PM2lXUvbCT5Jr/18Dbe8fVUX50drIggahbmIDhZuWRA=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "cslCAEckvYLl49nMVlbOMKfWjCtfabs6gGhvblM30jk8OziLIqdGo/2wr9IWbtMz/Nf6hObuLiVlaCKK06q4Bg=="
+        },
+        {
+          "key_id": "zodl",
+          "alg": "ed25519",
+          "sig": "MuvEw/Y9z0heW82TRIT+xHwCQ77HTJDaz5q99UiHIcXWiKBoh44YfL4Xo2qNbITvMBTLnghVAiM6weIegYROAg=="
+        }
+      ]
+    },
+    "095338dee37c7d27148ce3334d0b7500796a59a2a54ddf9822d382529be4c311": {
+      "auth_version": 2,
+      "ea_pk": "kUjQtQIj8o5PRHN9oJHha8IU459rl81gm224LisGbZ8=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "5kcVDD/Bt3hXVL65/PXbh/NoG3HPfhm7C7WA8+o6ZPqGU7oACr2lA5sCtilFDQbX//xiuy5RBs0X7rCqftiBDQ=="
+        }
+      ]
+    },
+    "16eef7ebc77e0e04fb1c7329abfcc390f4a0c002964671ebb360914a3e5a3f11": {
+      "auth_version": 2,
+      "ea_pk": "wRS3/XKonR3xOxttb2zir4omb1zGmYuRWZzl+cHbIBs=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "fvf+K533MnMrSB0aKDVGIPL1IvY+AWi4op422wsajp5y0n0B7w65sDOM83GZWPriB7p8YHl1hxMz5gL2iIDvCg=="
+        },
+        {
+          "key_id": "zodl",
+          "alg": "ed25519",
+          "sig": "bRgnOGfTgQuo+yzdO2aJvgMS9GcJ4ehcfNR0LkOXH6Ab6F9uPgqQRLL15XT37gqImT6HMpmieuADlrR4Bq9+Aw=="
+        },
+        {
+          "key_id": "tachyon",
+          "alg": "ed25519",
+          "sig": "dAcFL6Dj/JzsPF6hkQ7tl3Lir1YOnt0pzv4AU3W9wrB7Y6UcWjdC9LBF6efAczismM2fVNOJTmZsVVBzEKBZBQ=="
+        }
+      ]
+    },
+    "1d45a2cb05c607d1bbeb3aa21d9e2a40a55ea683bd2658974482e327cb789405": {
+      "auth_version": 2,
+      "ea_pk": "R2QBxoXAbvbIHCIpxVEgD0c7CgJbAaoDO22EY3RPoZo=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "5S13AC6HFpl1I3gnTIwJn9Z/MJ6gloC3F6qS9gNPzBGEVSoux5OdtdRoXu7BDS1VgW0mSYUkEa1qrfODN4OPCg=="
+        }
+      ]
+    },
+    "27166c0489bf35ebeafa858780bd42afdf92e698917704c9013a55b8249a6109": {
+      "auth_version": 2,
+      "ea_pk": "YlLlGJHrgRcutK/xuX/+QN85w9+CF7JzDP8Ucp3c5LI=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "aYyVSQGMTq4Z0+fcUgJmfT04wSLsMj0UW7HjKVJymHjAKs+xIVYtKXVwN5Pa41smr4gkqzOoYg5T6324cF6AAQ=="
+        }
+      ]
+    },
+    "290ce255ee4c4d63457a55b3e72e07c579e44b6e578438a01c3eaad5c158991e": {
+      "auth_version": 2,
+      "ea_pk": "WLdUCvtz2YemIvsO9Yz13CRaH4PlH06RCPYFnLkRVKg=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "a319gs15PZt6vZa2o+9b/eBR0bxYpezgAbE+6R2oMjzlHLwR+FgxVadiB+xQup76XEdA/BbRPTs7qrLsuUZ6BA=="
+        },
+        {
+          "key_id": "tachyon",
+          "alg": "ed25519",
+          "sig": "ROsOdnbTgGx5XoyND+sRPCOmDw0+8riTIinYVxk5BzMayuBhxCnKtwujd3Gb0e00seWHprD7UX5RkOWWeo+6DA=="
+        }
+      ]
+    },
+    "2cba66eb16c7581a1692cb0b033785da0131059f645a0d2fb4dc2a5131505e01": {
+      "auth_version": 2,
+      "ea_pk": "UepazZylaRwgHmA5l2XXYsXC6w0zJFb6dAPKOC/I7zU=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "B0KK/+nLUZS5z3geLd92MygalhnPP89He9vk8W+3yWHaIww7WWwKGT9ir4pT+6Kfh6xdiGUOPaR/kMXfyJNAAg=="
+        },
+        {
+          "key_id": "zodl",
+          "alg": "ed25519",
+          "sig": "3AB4jR8mJPLh5u8p2zTMHRuWWxO+2e2sBJz4eRuHWKrDgiwpWZyUQRnkspvTlRm/Ej8m3peTC3HSBl+XBVl+BA=="
+        }
+      ]
+    },
+    "379342917754f4ae238f90a44d819417532d32c1ade5e14fca85ef3edd68a439": {
+      "auth_version": 2,
+      "ea_pk": "0kIVqs5YMFRk+jQ7QV4XVisvLW9E/VX1AqLytd3l8wo=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "GCY4JCfSoiWk9zSvDmEGTKShoJYFAh2hn7L/fg9s5QFQ+RXFA+VaG7mr1F/5AmJ8Q/ELoNKOJwTOdm1233CBBQ=="
+        }
+      ]
+    },
+    "3fda6c83b054e77c637cdb40f77448289742460ff16f0202229af3c00894d71b": {
+      "auth_version": 1,
+      "ea_pk": "vLZJEsvRcqLUY9D1NP+B2AUJbwzucbqa/RFZrgxX248=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "TzG8cuMdGDfIu9YUEopwufqsf4ZHh1T2OL8WvS+9odYsLJuAHsvDv48GpwToE5Pz08OBK5pVeqeicOKeOz0BAA=="
+        }
+      ]
+    },
+    "42e8b4755c261f22c627c10aa3271c6f6553b8af8f939dbbd6d330dc22fb7b2a": {
+      "auth_version": 2,
+      "ea_pk": "KkRf+TjLAj7TuiIkBhvN49XdKj138+UU96L454Y72qc=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "1jfPT1qk6No9d14ChU/OiXzJ3LNs/rAO+gzCOxnWxAITXe6rmk1yWoW2Da1Ed9xTYUqtCIn/5UeMJRQUML0MBA=="
+        },
+        {
+          "key_id": "zodl",
+          "alg": "ed25519",
+          "sig": "PY99vqrU/WU1YvMzcBIN9OMQAs8e2GRCCrz2yfoNuaZxQRaqa6R+Cgvci/G32xTBvHuE09QmYWwKh6oVHuTSAQ=="
+        }
+      ]
+    },
+    "4bda78470ee966fcfbc6212aeff709b665ff7cf17adb30bdf14cfd3887c66100": {
+      "auth_version": 2,
+      "ea_pk": "lp8K+eosEuhmz0RAsHqCsoqkxNx6xnvJUlhNmnaG8z0=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "b33Eub4Qxw7cNqFm1un1JDyznUpn7oPVsN2FqSxDd7h7rUXA/a0BTh6TYYuIM7qvADy7y8lmq8KpwwPlR9+QCg=="
+        }
+      ]
+    },
+    "581959f94373f7686b4025fd4ada918ab782d33b733542145bf3774510926d0c": {
+      "auth_version": 2,
+      "ea_pk": "CN+QJohs7nzmKP8Y+Zji/sKGsJiwWIGbbh9wivDKoSE=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "Pj/wnGBsxr1LHstNHbkAAt1XZ6B6RVVirPd0gYhlOSRw3ZXSM0O/7zuYIptrqBeKN0QymNEwa0t166GBe0tlDg=="
+        }
+      ]
+    },
+    "71863e04e6fa0777035c9b31f5064be344c2f1e00f83b1226c4e8f8dc80fe928": {
+      "auth_version": 2,
+      "ea_pk": "pIyeVuGRZc7HjjNpFXAp2nIABDBWLU3g5p/q4VQ86Ck=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "23uE+6eljzW7rTyjdI/+TsR06XorikbDWPAsXN6rfnGxkY3QvoIIMd1ImYk5y5DExS6WbA3HhiXVuNt/8S9vBg=="
+        }
+      ]
+    },
+    "814537f6c23549ba7d481787484a9edca9858807a22f6acceb536300ed43c92a": {
+      "auth_version": 2,
+      "ea_pk": "zWqISU+B6ATo/PBmufG7DrlER05Ze7QSNg30i4v2L4g=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "ysuLNO3f3mX6orVWEh1qTfCRk+9t2cYj70wz/+oelQOGeZhB4j/GgL/JQm6uyCxCJNn1noN+RdOFOvvR4FUsCw=="
+        }
+      ]
+    },
+    "95cc21e4e0cf8fbee4ad8dc8d4983305db93b83b0bdd02195905ca462da3c616": {
+      "auth_version": 2,
+      "ea_pk": "eLRqlxwDyT7rYrTuH97egijrY/N/ooxZ+gISu3N46qU=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "PWMTojm2PhlyjeEH+2V3Mnhrm3N51Cow0D9YdfJ0e0rUJpAsf0Ab/KfnAiG+rWqw83c/INCaUxCxyu02O59FBg=="
+        }
+      ]
+    },
+    "9ec475347851272c84d211b72cf3f436bd1f4d263d471de92311d76ed4fdaf39": {
+      "auth_version": 2,
+      "ea_pk": "kqgw16Lh87HQMXK7UnTcRrA1fRCtm2IVk0Mz4Y/30A8=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "HeUtqKb/NuuMbKrybD0/B9XkIhMg5bMqfO+JGickVB5PZh7ZqpJsgIBlFbeEupeWClKsWUUwDj4WlNNAlvgbCg=="
+        }
+      ]
+    },
+    "bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+      "auth_version": 2,
+      "ea_pk": "fqZUp44XyjCMi0JXIU58zTduOUpwl6JEW+nqZbqtGoA=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "+zIhvbSVL+SPVW5woaHrTeVEYW1fT3KikkRKuZQhenJI/beQMputIMHO0lH4wfET4C8aR39PXb5LVUMwK4bFAg=="
+        }
+      ]
+    },
+    "c276196250a0a42aa30e4d166653b6c0715cbf5596e5c2f24bb7bd2a63e1d230": {
+      "auth_version": 2,
+      "ea_pk": "FyOporX7nOK6vBALTQagAVf/j2TTOjp+sZJ3W9wL/j8=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "z7RwyVAj4J7GvZ3PGQ6yPxx5Jh8Fiiyp0Lc/hWxbDIg4dSNL8eTqtjcMLBpyeDvezas4jQStF+7GAiLh+5c3AQ=="
+        }
+      ]
+    },
+    "c8fd950a6fbc68fa809c3db04e412cc6aeac6e8e72989e87f69630c8cf0aa130": {
+      "auth_version": 2,
+      "ea_pk": "3mYQJEOOpe9XeiqW86m5SZ7x3Z2VxjtwuPaS6Tmm6a0=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "bThL8cvxu0BCTCjuBxi92w96lhdPoX9QTKdb/xWaBYrRBlYy05eCzDIqmQnsbH+0XWC/qfNZDlr+v/RIo6p3Dw=="
+        }
+      ]
+    },
+    "e3fd309ee92b3bafb3889e22e213b3d6394c343645ef179eabe1f60007f82239": {
+      "auth_version": 2,
+      "ea_pk": "68G1gfLr6DUPeLiY4sPz/JlMC99PAGZZk/Yc+7NEshE=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "vy856TUg0d8ZjO8jMl62/VODOM4nFY6TgKPwDOn4MNSw+KLxzOzFv4g2vQGc3jgyMqzIImJsP1LGn/vTEEAhCA=="
+        }
+      ]
+    },
+    "e6b5a7ef727e8d89550b35f4515ee483d7dfd8b6b3d318ef7f0bc4efc77d9912": {
+      "auth_version": 2,
+      "ea_pk": "A0ayM51nGLdridv7K8K/Jo5XUGvLHZSOB08hsw0jj58=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "U0I0ZBqqA57QzK4PtZsaYLS6rxE4oK8kz9HGjsE5Osdpdq6OC8q3Ih4+iFBfeLYM/6qXs+13POr7DKBV6vRPCQ=="
+        }
+      ]
+    },
+    "e70c06b4b3a8f26d21afe2861ee5bcef9ef47d3f05c9edc7bd4b86015916af2c": {
+      "auth_version": 2,
+      "ea_pk": "6SYQ+1uDF0cAo2xoiXsCPBZ7nA7PKSRw1Me+nHOh+Kg=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "6yXZ4cS3/LkJ3tPsV+3u+IhnNhRCS0G0kBL19oiLLlaReqeDMRmkyyhrI91crHNTho+2OBswDO/d4SNWMd2eCg=="
+        }
+      ]
+    },
+    "ed288153b031c804db90b28657ded8f0b08d7ac4ec658021edac62566d3b5001": {
+      "auth_version": 2,
+      "ea_pk": "WMmae5ybBN3fsIPv0JW5l+4ReNCzE69jkJSLjh23pxs=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "WIkG0Wdlb15VWgbDeZGsjktdhW9zUlPsrI3DL/RJH4Oj8fSHOI9Sy1a0r8fJ12n2jGv3HbET4HrYfzlL0ruMAA=="
+        }
+      ]
+    },
+    "fd358109dc9d14ed72d7fcad3cdb8dd4c926a57588a2b6d348775e9108381729": {
+      "auth_version": 2,
+      "ea_pk": "mCSbughlmtRR01JFi6dWZQmEIWilmttxDkfTGW8HnRQ=",
+      "signatures": [
+        {
+          "key_id": "valargroup",
+          "alg": "ed25519",
+          "sig": "w1Gpp4NhJgWL21zv2xsmgw/F6tipslbTitK5prm0/nhMoS9/yJXREO61x+GNjt83IIFVX6FjtileBM0EtJhMDA=="
+        }
+      ]
+    }
+  }
+}

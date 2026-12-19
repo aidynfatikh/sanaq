@@ -1,0 +1,72 @@
+import '@fontsource-variable/onest/wght.css'
+import '@fontsource-variable/geologica/wght.css'
+import './style.css'
+import { onRender, render } from './app'
+import { account, newGroup, restore } from './screens/account'
+import { checker } from './screens/checker'
+import { grant, home } from './screens/grants'
+import { group, newPoll } from './screens/group'
+import { poll } from './screens/poll'
+import { demoStep, me, myGroups, onChange, sync } from './store'
+
+const ID = /^[0-9a-f]{32}$/
+
+function view(): Node[] {
+  const [page, id = '', extra = ''] = location.hash.slice(1).split('/')
+  if (page === 'g' && ID.test(id)) return extra === 'new' ? newPoll(id, render) : ID.test(extra) ? poll(id, extra, render) : group(id)
+  if (page === 'new') return newGroup()
+  if (page === 'me') return account()
+  if (page === 'restore') return restore(id)
+  if (page === 'check') return checker(id)
+  if (page === 'grant' && /^\d{1,3}$/.test(id)) return grant(Number(id), extra === 'rig')
+  return home()
+}
+
+const app = document.getElementById('app')!
+onRender(() => app.replaceChildren(...view()))
+
+const current = () => /^#g\/([0-9a-f]{32})/.exec(location.hash)?.[1]
+/** New data must not redraw a page someone is typing in. */
+const typing = () => !!app.querySelector('main form')
+
+/** Where the focused element sits in the page, so focus can return there after a redraw. */
+function focusPath(): number[] | undefined {
+  const path: number[] = []
+  let el: Element | null = document.activeElement
+  if (!el || el === document.body || !app.contains(el)) return undefined
+  for (; el && el !== app; el = el.parentElement) path.unshift([...el.parentElement!.children].indexOf(el))
+  return path
+}
+function refresh() {
+  if (typing()) return
+  const path = focusPath(), was = document.activeElement?.tagName
+  render()
+  const el = path?.reduce<Element | undefined>((at, i) => at?.children[i], app)
+  if (el instanceof HTMLElement && el.tagName === was) el.focus({ preventScroll: true })
+}
+
+// New data never swaps a button out from under a press: the redraw waits for the click to finish.
+let pressing = false, late = false
+addEventListener('pointerdown', () => { pressing = true }, true)
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { pressing = false; if (late) { late = false; refresh() } }, 60), true)
+onChange(() => { if (pressing) late = true; else refresh() })
+
+render()
+window.addEventListener('hashchange', () => {
+  render()
+  scrollTo(0, 0)
+  const id = current()
+  if (id) sync(id)
+})
+
+// The open group is refreshed often, the others now and then.
+let beat = 0
+async function tick() {
+  if (!document.hidden) {
+    const id = current()
+    if (id) { await sync(id); if (me(id)) await demoStep(id) }
+    if (beat++ % 12 === 0) for (const g of myGroups()) if (g.id !== id) await sync(g.id)
+  }
+  setTimeout(tick, 1600)
+}
+tick()
