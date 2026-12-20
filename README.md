@@ -92,7 +92,7 @@ To deploy your own copy to Cloudflare (free plan): run `npx wrangler login` and 
 npm test
 ```
 
-Expected result: 56 tests pass. They use real votes saved in the repository, so they work offline.
+Expected result: 57 tests pass. They use real votes saved in the repository, so they work offline.
 
 - **Official votes:** every real total is confirmed, and all 37 decisions match the corrected announcement. Changed, swapped, hidden or invented totals, forged proofs and replaced keys are caught.
 - **Recount:** 19,832 real encrypted votes across five grants match the chain. One vote removed, moved or counted twice is caught.

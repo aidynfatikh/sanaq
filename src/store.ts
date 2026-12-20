@@ -11,6 +11,11 @@ export class ApiError extends Error { constructor(public status: number, message
 let saved: Saved = { groups: [], demos: {} }
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem('sanaq') ?? '{}') } } catch { /* storage blocked: the account lasts as long as the tab */ }
 const save = () => { try { localStorage.setItem('sanaq', JSON.stringify(saved)) } catch { /* storage blocked */ } }
+// Another tab changed the account: take its copy, so this tab never saves an old one over it.
+globalThis.addEventListener?.('storage', (e) => {
+  const { key, newValue } = e as StorageEvent
+  if (key === 'sanaq' && newValue) try { saved = { groups: [], demos: {}, ...JSON.parse(newValue) } } catch { /* unreadable: keep ours */ }
+})
 
 // Kept apart from the account, so the link that moves an account never carries how you voted.
 /** Your vote as you sent it. */
@@ -18,10 +23,17 @@ interface Receipt { choice: number; ballot: Ballot; arrived?: boolean }
 /** What this device knows about a vote it helps open: who has voted, and which set of votes it opened. */
 interface Guard { seen: string[]; opened?: string }
 const shelf = <T>(key: string) => {
-  let all: Record<string, T> = {}
-  try { all = JSON.parse(localStorage.getItem(key) ?? '{}') } catch { /* storage blocked */ }
-  const store = () => { try { localStorage.setItem(key, JSON.stringify(all)) } catch { /* storage blocked */ } }
-  return { get: (id: string): T | undefined => all[id], set: (id: string, v: T) => { all[id] = v; store() }, drop: (id: string) => { delete all[id]; store() } }
+  let all: Record<string, T> = {}, last = '', blocked = false
+  /** Read again every time: another tab may have added something, and writing an old copy back would lose it. */
+  const fresh = () => {
+    if (!blocked) try {
+      const now = localStorage.getItem(key)
+      if (now !== null && now !== last) { all = JSON.parse(now); last = now }
+    } catch { blocked = true }
+    return all
+  }
+  const store = () => { try { localStorage.setItem(key, last = JSON.stringify(all)) } catch { blocked = true } } // storage is blocked or full: remember it here at least
+  return { get: (id: string): T | undefined => fresh()[id], set: (id: string, v: T) => { fresh()[id] = v; store() }, drop: (id: string) => { delete fresh()[id]; store() } }
 }
 const receipts = shelf<Receipt>('sanaq-votes'), guards = shelf<Guard>('sanaq-guard')
 const sending = new Set<string>()
@@ -210,7 +222,7 @@ export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id
     if (mine && !sent && refused) receipts.drop(p.id)
     sending.delete(p.id)
     if (!(sent && refused && e.message === 'already voted')) {
-      if (mine && !refused) changed() // show that it didn't arrive, with a way to send it again
+      if (mine && !sent && !refused) changed() // show that it didn't arrive, with a way to send it again
       throw e
     } // otherwise it had arrived after all
   }

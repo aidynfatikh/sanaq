@@ -33,7 +33,7 @@ async function community(size = 4) {
   const poll = (more: Partial<NewPoll> = {}, by = 0) => makePoll(people[by], group, { question: 'When?', options: ['Mon', 'Wed'], holders: list.slice(0, 3), voters: list.map((m) => m.id), ends: Math.floor(Date.now() / 1000) + 3600, ...more })
   const start = (p: ReturnType<typeof poll>) => call(`groups/${group}/polls`, p)
   const read = async () => (await call<Group>(`groups/${group}`)).data
-  return { call, group, people, list, poll, start, read, members: new Map(list.map((m) => [m.id, m])) }
+  return { db: env.DB, call, group, people, list, poll, start, read, members: new Map(list.map((m) => [m.id, m])) }
 }
 afterEach(() => { vi.useRealTimers() })
 
@@ -76,6 +76,14 @@ describe('the server', () => {
     expect(both.map((r) => r.status).sort()).toEqual([200, 409])
     expect((await c.start(c.poll())).status).toBe(200)
     expect((await c.start(c.poll())).status).toBe(200) // the community's own questions can repeat
+  })
+  it('keeps a poll closed once someone has begun to open it', async () => {
+    const c = await community(), p = c.poll(), ballots = c.people.map((x) => makeBallot(x, p, 0))
+    await c.start(p)
+    for (const b of ballots.slice(0, 3)) await c.call(`polls/${p.id}/ballots`, b)
+    await c.db.prepare('INSERT INTO parts (poll, member, data) VALUES (?, ?, ?)').bind(p.id, c.list[0].id, '{}').run() // as left by the first version, where the creator could close a poll early
+    expect((await c.call(`polls/${p.id}/ballots`, ballots[3])).data.error).toBe('closed')
+    expect((await c.read()).polls[0]).toMatchObject({ closed: true, voted: ballots.slice(0, 3).map((b) => b.member).sort() })
   })
   it('lets a question be asked again only if the last poll ended with too few votes', async () => {
     const c = await community(), fund = { question: 'Fund A with $5?', options: ['Accept', 'Reject'], about: { vote: 'ab'.repeat(32), question: 3 } }, now = Date.now()

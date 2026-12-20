@@ -49,8 +49,8 @@ const addMember = (db: D1Database, group: string, m: Member) =>
 
 const now = () => Math.floor(Date.now() / 1000)
 interface PollRow { id: string; grp: string; def: string; creator: string; ends: number }
-/** Over once the deadline has passed or every voter has voted. */
-const isClosed = (p: PollRow, def: PollDef, votes: number) => p.ends <= now() || (!!def.voters && votes >= def.voters.length) // polls from before 20 Dec 2026 have no voter list; the app no longer shows them
+/** Over once the deadline has passed or every voter has voted. A poll someone has begun to open stays closed: the opening belongs to exactly those votes. */
+const isClosed = (p: PollRow, def: PollDef, votes: number, parts: number) => parts > 0 || p.ends <= now() || (!!def.voters && votes >= def.voters.length) // polls from before 20 Dec 2026 have no voter list; the app no longer shows them
 
 async function groups(req: Request, db: D1Database, id?: string, action?: string): Promise<unknown> {
   if (!id) {
@@ -77,8 +77,8 @@ async function groups(req: Request, db: D1Database, id?: string, action?: string
       ...group,
       members: (members.results as (Omit<Member, 'demo'> & { demo: number })[]).map((m) => ({ ...m, demo: !!m.demo })),
       polls: (polls.results as unknown as PollRow[]).map((p) => {
-        const def: PollDef = JSON.parse(p.def), votes = of(voted, p.id)
-        return { ...def, closed: isClosed(p, def, votes.length), voted: votes, turned: of(turned, p.id) }
+        const def: PollDef = JSON.parse(p.def), votes = of(voted, p.id), parts = of(turned, p.id)
+        return { ...def, closed: isClosed(p, def, votes.length, parts.length), voted: votes, turned: parts }
       }),
     }
   }
@@ -127,7 +127,8 @@ async function polls(req: Request, db: D1Database, id = '', action?: string): Pr
   const poll = await db.prepare('SELECT * FROM polls WHERE id = ?').bind(str(id, ID)).first<PollRow>()
   need(poll, 404, 'not found')
   const def: PollDef = JSON.parse(poll.def)
-  const closed = isClosed(poll, def, (await db.prepare('SELECT COUNT(*) AS n FROM ballots WHERE poll = ?').bind(id).first<{ n: number }>())!.n)
+  const sent = await db.prepare('SELECT (SELECT COUNT(*) FROM ballots WHERE poll = ?1) AS votes, (SELECT COUNT(*) FROM parts WHERE poll = ?1) AS parts').bind(id).first<{ votes: number; parts: number }>()
+  const closed = isClosed(poll, def, sent!.votes, sent!.parts)
 
   if (!action) {
     need(req.method === 'GET', 405)
@@ -149,7 +150,7 @@ async function polls(req: Request, db: D1Database, id = '', action?: string): Pr
     }
     await signed(who, toSign.ballot(id, ballot), sig)
     need(await db.prepare('SELECT 1 FROM members WHERE grp = ? AND id = ?').bind(poll.grp, who).first() && (!def.voters || def.voters.includes(who)), 403, 'not a voter')
-    const done = await db.prepare('INSERT OR IGNORE INTO ballots (poll, member, data) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM polls WHERE id = ?1 AND ends > ?4)')
+    const done = await db.prepare('INSERT OR IGNORE INTO ballots (poll, member, data) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM polls WHERE id = ?1 AND ends > ?4) AND NOT EXISTS (SELECT 1 FROM parts WHERE poll = ?1)')
       .bind(id, who, JSON.stringify(ballot), now()).run()
     need(done.meta.changes > 0, 409, closed ? 'closed' : 'already voted')
     return { ok: true }
