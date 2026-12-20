@@ -15,14 +15,16 @@ Category: Governance & Coordination
 
 ## 2. Project Description
 
-**Problem.** Zcash is governed by two groups. Coin holders vote with their ZEC. Communities vote one person, one vote, in panels such as ZCAP and Zcash Brasil. They can disagree: in November 2026, 96.9% of the ZEC that took a side supported winding down Zcash Community Grants, but only 21.3% of ZCAP's voters did ([results](https://governance.shieldedlabs.net)). We found no panel for Kazakhstan, and no simple way to start one.
+**Problem.** Zcash asks two kinds of voters about its future. Coin holders vote with their ZEC, and also decide some grants. Community panels, such as ZCAP and Zcash Brasil, count one vote per person. They can disagree: in an advisory poll in November 2026, 96.9% of the ZEC that took a side supported winding down Zcash Community Grants, but only 21.3% of the ZCAP votes that took a side did ([results](https://governance.shieldedlabs.net)). We found no panel for Kazakhstan.
 
-Checking the official count is hard too. In September 2026 one of 37 grant results was [announced wrong](https://forum.zcashcommunity.com/t/q3-coinholder-directed-retroactive-grants-program-results/57909/3), until a reader noticed. The [official check](https://tally.valargroup.org) needs a full node.
+Checking an official count is hard too. In September 2026 one of 37 grant results was [announced wrong](https://forum.zcashcommunity.com/t/q3-coinholder-directed-retroactive-grants-program-results/57909/3), until a reader noticed. The [official check](https://tally.valargroup.org) needs a full node.
 
 **Solution.** Sanaq is a web app that does two things:
 
 - **Gives any community its own secret vote** on the questions coin holders are deciding, or on anything else. Your result then appears next to the coin holders'.
-- **Checks Zcash's coinholder votes in the browser.** It verifies all 37 grant totals in about 5 seconds. For five of those grants it also adds up every encrypted vote.
+- **Checks Zcash's coinholder votes in the browser.** It verifies all 37 grant totals in about 6 seconds. For five of those grants it also adds up every encrypted vote.
+
+**What already exists.** Today's panels vote on Helios, and members get an ID and password by email from an organiser. [OpenZcash](https://openzcash.org/coinholders/verify?round=q3-2026) checks published grant totals against the rules. Sanaq adds two things: any group can start its own vote in a minute, and the browser itself checks the operators' decryption proofs and adds up the encrypted votes.
 
 **Who it's for.** Local Zcash communities, grant applicants, and ZEC holders who want to check a result.
 
@@ -36,14 +38,19 @@ Sanaq reads live data from [Zcash's coinholder voting chain](https://github.com/
 
 1. Checks that a known organisation signed the vote's encryption key.
 2. Checks each operator's proof that it decrypted honestly, combines the decrypted parts, and compares the outcome with the published total.
-3. Applies the organisers' grant rule and compares each decision with the announcement. The rule: at least 420,000 ZEC voted, [abstentions included](https://forum.zcashcommunity.com/t/57909/19), and [Accept beat both kinds of Reject](https://forum.zcashcommunity.com/t/57909/15).
+3. Applies the organisers' grant rule and compares each decision with the corrected announcement. The rule: at least 420,000 ZEC voted, [abstentions included](https://forum.zcashcommunity.com/t/57909/19), and [Accept beat both kinds of Reject](https://forum.zcashcommunity.com/t/57909/15).
 4. Asks every public vote server for the same result and reports any difference.
 
 **Recounting.** Those steps trust the chain's encrypted totals. The recount checks them too: it adds up every encrypted vote for a grant while the votes stay locked, checks that none appears twice, and compares the sum with the chain. It also looks up three random votes in the chain's blocks. The five grants are the four closest results, including the one announced wrong, and the largest.
 
-**Community votes** use the same encryption and checking code as Zcash's official votes, but run on our server, not on the Zcash network. They are the community's own opinion, not official votes.
+**Community votes** take their questions live from the voting chain. They use the same kind of encryption, and the same proof check as our official-vote checker, but run on our server, not on the Zcash network. They are the community's own opinion, not official votes.
 
-**Cryptography:** threshold ElGamal on the Pallas curve, Feldman commitments, Chaum-Pedersen proofs and Ed25519 signatures. We reimplemented the protocol from the vote-sdk source. Curve and hash arithmetic come from [noble](https://github.com/paulmillr/noble-curves).
+**Cryptography:** ElGamal encryption on the Pallas curve, Chaum-Pedersen proofs and Ed25519 signatures.
+
+- *Official votes:* any 7 of the 10 operators can open a total (threshold keys with Feldman commitments). We reimplemented the check from the vote-sdk source.
+- *Community votes:* three keys are added together, so all three holders are needed. Each ballot carries a proof that it picks exactly one option.
+
+Curve and hash arithmetic come from [noble](https://github.com/paulmillr/noble-curves).
 
 ### Privacy and security
 
@@ -54,14 +61,15 @@ Sanaq reads live data from [Zcash's coinholder voting chain](https://github.com/
 | Everyone, after opening | The totals | Single votes, unless the totals give them away |
 | **All three key holders working together** | **Any single vote** | |
 
+- **Our server also delivers the app.** The points below assume it sends the code in this repository. To avoid trusting us, run your own copy (section 5). As with any website, the host can see visitors' IP addresses.
 - **Keys stay on your device.** So does a note of your own choice. Each community sees a different key for the same person.
-- **The server can't change a vote.** Polls, votes and opening steps are signed. A poll's id is a fingerprint of its question, options, deadline, voters and keys, and every device recomputes it.
+- **Your device notices if a vote is changed.** Polls, votes and opening steps are signed. A poll's id is a fingerprint of its question, options, deadline, voters and keys, and every device recomputes it.
 - **The server can't quietly drop your vote.** Your device keeps the encrypted vote it sent and looks for exactly that one in the count.
 - **Nobody can end a poll early to see a partial result.** Key holders' devices refuse to open it before the deadline unless every voter has voted. They also refuse if a vote they know of is missing, if there are fewer than 3 votes, or if the votes changed since they last opened them.
 
 ## 4. Installation
 
-- Prerequisites: Node.js 22 or newer
+- Prerequisites: Node.js 22.13 or newer
 - Dependencies: installed by npm
 
 ```sh
@@ -84,11 +92,12 @@ To deploy your own copy to Cloudflare (free plan): run `npx wrangler login` and 
 npm test
 ```
 
-Expected result: 47 tests pass. They use real votes saved in the repository, so they work offline.
+Expected result: 52 tests pass. They use real votes saved in the repository, so they work offline.
 
-- **Official votes:** every real total is confirmed, and all 37 decisions match the announcement. Changed, swapped, hidden or invented totals, forged proofs and replaced keys are caught.
+- **Official votes:** every real total is confirmed, and all 37 decisions match the corrected announcement. Changed, swapped, hidden or invented totals, forged proofs and replaced keys are caught.
 - **Recount:** 19,832 real encrypted votes across five grants match the chain. One vote removed, moved or counted twice is caught.
 - **Community votes:** double votes, outsiders, changed votes or polls, a dishonest or missing key holder, opening too early, and a server that hides votes are all caught.
+- **Server:** it refuses late, double and forged votes, shows ballots only once a poll is over, and starts one poll when two people ask at the same moment.
 
 To test by hand:
 

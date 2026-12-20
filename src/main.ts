@@ -49,7 +49,8 @@ function refresh() {
   const path = focusPath(), was = document.activeElement?.tagName
   render()
   const el = path?.reduce<Element | undefined>((at, i) => at?.children[i], app)
-  if (el instanceof HTMLElement && el.tagName === was) el.focus({ preventScroll: true })
+  if (was === 'H1') focusTitle()
+  else if (el instanceof HTMLElement && el.tagName === was) el.focus({ preventScroll: true })
 }
 
 // New data never swaps a button out from under a press: the redraw waits for the click to finish.

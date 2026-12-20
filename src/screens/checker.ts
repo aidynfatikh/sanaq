@@ -134,17 +134,16 @@ function question(vote: string, p: Proposal) {
 }
 
 /** How each side leans, abstentions left out. Coin holders weigh by ZEC; a community counts one vote per member. */
-export const leaning = (list: { name: string; support: number; oppose: number; open?: string }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
+export const leaning = (list: { name: string; support: number; oppose: number; open?: string; coins?: boolean }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
   const share = s.support / (s.support + s.oppose)
-  return h('li', { class: s.open ? 'you' : '' }, h('span', {}, s.name), s.open ? h('a', { href: s.open }, t().stVote) : h('i', { 'aria-hidden': 'true' }, h('i', { style: `width:${share * 100}%` })), h('b', {}, s.open ? '?' : percent(share)))
+  return h('li', { class: s.open ? 'you' : s.coins ? 'coins' : '' }, h('span', {}, s.name), s.open ? h('a', { href: s.open }, t().stVote) : h('i', { 'aria-hidden': 'true' }, h('i', { style: `width:${share * 100}%` })), h('b', {}, s.open ? '?' : percent(share)))
 }))
 /** A real question where coin holders and communities disagreed. The last row is your community's own result, or a way to get one. */
 export function twoSides(g?: KnownGroup) {
   const x = t(), key = `${WIND_DOWN.vote}/${WIND_DOWN.question}`, poll = pollOn(g, WIND_DOWN.vote, WIND_DOWN.question, render), r = g && poll && status(g, poll) === 'done' ? resultOf(g, poll) : undefined
   const [support, oppose] = r?.ok ? r.totals : [0, 0], own = support + oppose > 0
-  const some = PANELS[WIND_DOWN.title].filter(([name]) => ['ZCAP', 'Zcash Brasil', 'ZecHub'].includes(name))
   return h('section', { class: 'panel' }, h('div', {}, h('h2', {}, x.whoSupports), h('b', { class: 'name' }, name(WIND_DOWN.title))),
-    leaning([{ name: x.coinHolders, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...some.map(([name, support, oppose]) => ({ name, support, oppose })), own ? { name: g!.name, support, oppose } : { name: x.yourCommunity, support, oppose, open: `#vote/${key}` }]),
+    leaning([{ name: x.coinHolders, coins: true, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...PANELS[WIND_DOWN.title].map(([name, support, oppose]) => ({ name, support, oppose })), own ? { name: g!.name, support, oppose } : { name: x.yourCommunity, support, oppose, open: `#vote/${key}` }]),
     h('p', { class: 'fine' }, x.landSource, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))
 }
 function panels(p: Proposal) {
