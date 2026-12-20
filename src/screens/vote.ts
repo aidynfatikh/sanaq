@@ -79,10 +79,11 @@ function zcashCard(g: KnownGroup, a: Asked, more: boolean) {
     h('div', { class: 'about' }, ...details(a.vote, a.q, false)),
     choices(ask, options, picked.get(key), (i) => picked.set(key, i), holders.map((m) => called(g, m.id)), (e) => act(e, async () => {
       const choice = picked.get(key)!
+      let started: string | undefined
       card.classList.add('steady') // the new poll arrives before your vote does: keep this card until both are in
       try {
         const id = await startPoll(g, { ...official(a.q), holders, about: { vote: a.vote, question: a.q.id }, ends: running ? Math.min(a.end, now + 30 * 86400) : now + 86400 })
-        staying = id
+        staying = started = id
         const fresh = groups.get(g.id)!
         const poll = fresh.polls.find((p) => p.id === id)!
         // Someone else asked this a moment earlier, perhaps with other people opening the result: show theirs, to be confirmed.
@@ -91,7 +92,7 @@ function zcashCard(g: KnownGroup, a: Asked, more: boolean) {
         picked.delete(key)
       } catch (e) {
         card.classList.remove('steady')
-        if (staying && groups.get(g.id)?.polls.some((p) => p.id === staying && myVote(p))) render() // the poll exists but your vote didn't arrive: offer to send it again
+        if (groups.get(g.id)?.polls.some((p) => p.id === started && myVote(p))) render() // the poll exists but your vote didn't arrive: offer to send it again
         throw e
       }
       card.classList.remove('steady')

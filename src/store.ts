@@ -209,7 +209,10 @@ export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id
     const refused = e instanceof ApiError && e.status < 500
     if (mine && !sent && refused) receipts.drop(p.id)
     sending.delete(p.id)
-    if (!(sent && refused && e.message === 'already voted')) { changed(); throw e } // otherwise it had arrived after all
+    if (!(sent && refused && e.message === 'already voted')) {
+      if (mine && !refused) changed() // show that it didn't arrive, with a way to send it again
+      throw e
+    } // otherwise it had arrived after all
   }
   const mineNow = mine && receipts.get(p.id)
   if (mineNow) receipts.set(p.id, { ...mineNow, arrived: true })

@@ -154,8 +154,8 @@ export function addUp(p: PollDef, ballots: Ballot[], members: Map<string, Member
 /** Why a key holder's device won't open a result. */
 export class Refused extends Error { constructor(public reason: 'few' | 'missing' | 'early' | 'changed') { super(`refused: ${reason}`) } }
 
-/** A fingerprint of a set of votes, whatever order they come in. */
-export const ballotSet = (ballots: Ballot[]) => toHex(blake2b(utf8(JSON.stringify(ballots.map((b) => [b.member, b.sig]).sort())), { dkLen: 16 }))
+/** A fingerprint of a set of votes, whatever order they come in. It covers every byte: a ballot damaged on the way drops out of the sum, so it must count as a change. */
+export const ballotSet = (ballots: Ballot[]) => toHex(blake2b(utf8(JSON.stringify(ballots.map((b) => JSON.stringify([b.member, b.sig, b.sum, b.boxes.map((x) => [x.box, x.proof])])).sort())), { dkLen: 16 }))
 
 /**
  * One holder's turn of the key: their part of opening each total, with a proof that it is honest.

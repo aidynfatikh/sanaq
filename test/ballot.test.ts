@@ -99,6 +99,12 @@ describe('group votes', () => {
     expect(() => turnKey(s.people[0], { ...s.poll, ends: 1 }, s.ballots.slice(0, 4), hidden)).toThrow('missing')
     expect(pollOk(s.poll, s.members) && !pollOk(s.poll, hidden)).toBe(true)
   })
+  it('treats a ballot damaged on the way as a different set of votes', () => {
+    const { ballots } = setup([0, 1, 1, 0]), [a, ...rest] = ballots
+    const damaged = [{ ...a, boxes: [a.boxes[1], a.boxes[0], a.boxes[2]] }, { ...a, sum: rest[0].sum }, { ...a, boxes: a.boxes.map((b) => ({ ...b, proof: rest[0].boxes[0].proof })) }]
+    expect(ballotSet([...rest, a])).toBe(ballotSet(ballots))
+    for (const d of damaged) expect(ballotSet([d, ...rest])).not.toBe(ballotSet(ballots))
+  })
   it('won’t lock a vote for an option that doesn’t exist', () => {
     const s = setup([0])
     for (const bad of [-1, 3, undefined as unknown as number]) expect(() => makeBallot(s.people[0], s.poll, bad)).toThrow()

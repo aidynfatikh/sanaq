@@ -92,7 +92,7 @@ To deploy your own copy to Cloudflare (free plan): run `npx wrangler login` and 
 npm test
 ```
 
-Expected result: 55 tests pass. They use real votes saved in the repository, so they work offline.
+Expected result: 56 tests pass. They use real votes saved in the repository, so they work offline.
 
 - **Official votes:** every real total is confirmed, and all 37 decisions match the corrected announcement. Changed, swapped, hidden or invented totals, forged proofs and replaced keys are caught.
 - **Recount:** 19,832 real encrypted votes across five grants match the chain. One vote removed, moved or counted twice is caught.
@@ -120,7 +120,7 @@ To test by hand:
 
 - "One member, one vote" depends on the community. Anyone with the link can join, even twice under different names. Everyone sees the member list, so keep the link private.
 - All three key holders are needed. If one disappears, that result can't be opened. The app picks them, preferring real members who were active recently.
-- A poll's voter list is fixed when it starts. Members who join later can't vote in it, and whoever starts it, or a dishonest server, could leave someone off. The app shows who is on the list.
+- A poll's voter list is fixed when it starts. Members who join later can't vote in it, and whoever starts it, or a dishonest server, could leave someone off. The app shows who is on the list. Once three members have voted on a Zcash question, that community can't ask it again.
 - Someone with the link can disrupt a community, though not change or read votes. For example, a broken ballot uses up a place: devices leave it out of the count, but the server can't check these proofs itself on Cloudflare's free plan.
 - If a key holder's own vote never reached the server, their device refuses to open that result.
 - Holders' devices remember which votes they opened. The same account on a second device doesn't share that memory.
