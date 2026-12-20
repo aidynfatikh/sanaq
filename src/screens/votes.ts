@@ -4,7 +4,7 @@ import { tone } from '../i18n'
 import { h, icon } from '../dom'
 import { HOLDERS, type Poll } from '../records'
 import { currentGroup, groups, myGroups, resultOf, status, votersOf, type KnownGroup } from '../store'
-import { zcash } from './checker'
+import { twoSides, zcash } from './checker'
 
 type Item = { g: KnownGroup; p: Poll }
 
@@ -13,7 +13,7 @@ export function polls() {
   const items = mine.flatMap((g) => g.polls.map((p) => ({ g, p })))
   const [now, past] = zcash()
   return screen(header(x.polls, !!here && here.members.size >= HOLDERS && h('a', { class: 'button quiet', href: `#g/${here.id}/new` }, x.newVote)),
-    split([items.length > 0 && lists(items, mine.length > 1), now], [past], 'even'))
+    split([items.length > 0 && lists(items, mine.length > 1), twoSides()], [now, past], 'even'))
 }
 
 /** Votes in three lists: waiting for you, still running, finished. */

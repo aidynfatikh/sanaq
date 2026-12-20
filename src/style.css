@@ -1,10 +1,13 @@
 :root {
   --ink: #12262c; --soft: #5b6f75; --line: #dfe5e6; --hover: #f1f4f4; --side: #f6f8f8;
+  --zoom: 1; --screen: calc(100dvh / var(--zoom));
   --gold: #f5b81f; --green: #0f7d58; --red: #c23526;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { color-scheme: light; }
-body { background: #f2f5f4; color: var(--ink); font: 400 15px/1.45 'Onest Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+/* big screens: the same layout, larger */
+@media (min-width: 1600px) { :root { --zoom: 1.2; } } @media (min-width: 2000px) { :root { --zoom: 1.45; } } @media (min-width: 2800px) { :root { --zoom: 1.9; } }
+body { zoom: var(--zoom); background: #f2f5f4; color: var(--ink); font: 400 15px/1.45 'Onest Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; } button:disabled { cursor: default; }
 a { color: inherit; text-decoration: none; } ul { list-style: none; } [hidden] { display: none !important; }
@@ -13,9 +16,9 @@ h1 { font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -.01e
 h2 { font-size: 13px; font-weight: 600; color: var(--soft); margin-bottom: 8px; }
 
 /* frame */
-#app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
-main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 28px 48px; display: flex; flex-direction: column; gap: 20px; }
-.side { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; padding: 18px 12px; background: #fff; border-right: 1px solid var(--line); }
+#app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: var(--screen); }
+main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 28px 48px; display: flex; flex-direction: column; gap: 20px; }
+.side { position: sticky; top: 0; height: var(--screen); overflow-y: auto; display: flex; flex-direction: column; padding: 18px 12px; background: #fff; border-right: 1px solid var(--line); }
 .side nav { flex: 1; display: grid; gap: 2px; align-content: start; } .side h2 { margin: 18px 10px 4px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 18px; font-weight: 700; font-size: 17px; }
 .item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 8px; font-weight: 500; } .item > span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -58,7 +61,7 @@ main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 28px 48px; 
 .crowd ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; width: 100%; } .crowd li { display: grid; align-content: start; justify-items: center; text-align: center; font-size: 13px; } .crowd li b { max-width: 100%; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .crowd small { color: var(--soft); font-size: 12px; line-height: 1.2; }
 .seat .avatar { border: 1.5px dashed #93a5aa; color: #7d9096; font-weight: 400; } .face { position: relative; margin-bottom: 5px; } .face .avatar { width: 46px; height: 46px; border-radius: 50%; font-size: 18px; transition: opacity .3s; } .meter ~ ul li:not(.in, .lost) .avatar { opacity: .4; } .face .icon { position: absolute; right: -4px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
 .next ul { display: grid; width: 100%; } .next button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 0; text-align: left; } .next li + li { border-top: 1px solid var(--line); } .next button:hover span { text-decoration: underline; } .next span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .next button b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.big { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; } .phone .qrbox { justify-self: center; width: 150px; } .phone { justify-items: center; text-align: center; }
+.big { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; } .invite { gap: 10px; } .invite .qrbox { width: 150px; justify-self: center; padding: 4px 0 8px; } .phone .qrbox { justify-self: center; width: 150px; } .phone { justify-items: center; text-align: center; }
 
 /* shared */
 .back { align-self: flex-start; margin-bottom: -12px; color: var(--soft); font-weight: 500; } .back:hover { color: var(--ink); }

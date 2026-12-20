@@ -11,6 +11,9 @@ export const DEMO_NAMES = ['Aigerim', 'Timur', 'Dana', 'Marat', 'Saule']
 const inviteLink = (g: KnownGroup) => `${location.origin}${location.pathname}#g/${g.id}`
 export const inviting = (g: KnownGroup) => [h('div', { class: 'qrbox' }, qr(inviteLink(g))), copyButton(inviteLink(g), 'button gold wide')]
 
+export const invitePanel = (g: KnownGroup) => h('section', { class: 'panel invite' }, ...inviting(g),
+  h('button', { type: 'button', class: 'button quiet wide', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, t().addDemo))
+
 /** Every group. Phones only: the sidebar already lists them on wide screens. */
 export function groupList() {
   const x = t(), add = h('a', { class: 'button gold', href: '#new' }, x.newGroup)
@@ -46,9 +49,9 @@ export function group(id: string) {
       ready && h('button', { type: 'button', class: 'button quiet', onclick: invite }, x.invite),
       ready && h('a', { class: 'button gold', href: `#g/${id}/new` }, x.newVote)),
     g.stale && h('p', { class: 'notice' }, x.noNet),
-    split([!ready ? h('div', { class: 'panel card' }, h('h1', {}, x.needThree(HOLDERS - people.length)), ...inviting(g)) : g.polls.length ? lists(g.polls.map((p) => ({ g, p })), false)
+    split([g.polls.length ? lists(g.polls.map((p) => ({ g, p })), false)
       : upNext(ideas())],
-    [crowd(g, undefined, h('b', {}, x.people(people.length))), h('div', { class: 'links' }, demos, leave)]))
+    [crowd(g, undefined, h('b', {}, x.people(people.length))), !ready && invitePanel(g), h('div', { class: 'links' }, ready && demos, leave)]))
 }
 
 // ---- starting a vote ----

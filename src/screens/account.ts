@@ -1,8 +1,8 @@
 import { act, avatar, back, copyButton, header, language, qr, render, screen, setLanguage, t } from '../app'
 import { h } from '../dom'
-import { chainText, LANGS, type Lang } from '../i18n'
-import { GRANTS_Q3, PANELS, PANELS_SOURCE, WIND_DOWN } from '../known'
-import { leaning, ticker } from './checker'
+import { LANGS, type Lang } from '../i18n'
+import { GRANTS_Q3 } from '../known'
+import { ticker, twoSides } from './checker'
 import { DEMO_NAMES } from './group'
 import { addDemos, createGroup, exportAccount, joinGroup, profile, readAccount, setName, useAccount, wasIn, type KnownGroup } from '../store'
 
@@ -23,13 +23,11 @@ const nameField = (taken: string[] = []) => {
 
 /** The first page a visitor sees: what this is, shown on a real question where the two sides disagreed. */
 export function landing() {
-  const x = t(), panels = PANELS[WIND_DOWN.title].filter(([name]) => ['ZCAP', 'Zcash Brasil', 'ZecHub'].includes(name))
+  const x = t()
   return screen(h('div', { class: 'landing' },
     h('div', { class: 'pitch' }, h('h1', {}, x.landTitle), h('p', {}, x.landText),
       h('div', { class: 'choose' }, h('a', { class: 'button dark', href: '#start' }, x.getStarted), h('a', { class: 'button clear', href: `#check/${GRANTS_Q3}` }, x.checkReal))),
-    h('div', { class: 'panel' }, h('h2', { class: 'name' }, chainText(WIND_DOWN.title, language())),
-      leaning([{ name: x.coinHolders, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...panels.map(([name, support, oppose]) => ({ name, support, oppose })), { name: x.yourCommunity, support: 0, oppose: 0, you: true }]),
-      h('p', { class: 'fine' }, x.landSource, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))),
+    twoSides()),
   ticker())
 }
 

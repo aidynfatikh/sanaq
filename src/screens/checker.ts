@@ -5,7 +5,7 @@ import { forget, verdict, watch, type Check } from '../check'
 import { h, icon } from '../dom'
 import { about, funded, parseGrant, sides, UNITS_PER_ZEC, type Proposal } from '../grant'
 import { chainText, tone } from '../i18n'
-import { ANNOUNCED, FINISHED, PANELS, PANELS_SOURCE, RECOUNTS, type OpenVote, type Vote } from '../known'
+import { ANNOUNCED, FINISHED, PANELS, PANELS_SOURCE, RECOUNTS, WIND_DOWN, type OpenVote, type Vote } from '../known'
 import { recount, type Recount } from '../recount'
 
 let finished: Vote[] = FINISHED
@@ -107,6 +107,13 @@ export const leaning = (list: { name: string; support: number; oppose: number; y
   const share = s.support / (s.support + s.oppose)
   return h('li', { class: s.you ? 'you' : '' }, h('span', {}, s.name), h('i', { 'aria-hidden': 'true' }, !s.you && h('i', { style: `width:${share * 100}%` })), h('b', {}, s.you ? '?' : percent(share)))
 }))
+/** A real question where coin holders and communities disagreed. */
+export function twoSides() {
+  const x = t(), some = PANELS[WIND_DOWN.title].filter(([name]) => ['ZCAP', 'Zcash Brasil', 'ZecHub'].includes(name))
+  return h('section', { class: 'panel' }, h('h2', { class: 'name' }, name(WIND_DOWN.title)),
+    leaning([{ name: x.coinHolders, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...some.map(([name, support, oppose]) => ({ name, support, oppose })), { name: x.yourCommunity, support: 0, oppose: 0, you: true }]),
+    h('p', { class: 'fine' }, x.landSource, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))
+}
 function panels(p: Proposal) {
   const x = t()
   return h('div', { class: 'notice recount' }, h('b', {}, x.whoSupports),

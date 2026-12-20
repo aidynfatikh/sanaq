@@ -1,10 +1,10 @@
 // The main screen: one question at a time, from your community and from Zcash's running votes.
-import { act, render, screen, split, t, timeLeft, usd } from '../app'
-import { addDemos, currentGroup, groups, me, myGroups, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
+import { act, openDialog, render, screen, split, t, timeLeft, usd } from '../app'
+import { currentGroup, groups, me, myGroups, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
 import { h } from '../dom'
 import { HOLDERS, type Poll } from '../records'
-import { canAsk, details, findQuestion, isListed, runningQuestions, wording, type Question } from './checker'
-import { DEMO_NAMES, inviting } from './group'
+import { zcash as coinVotes, canAsk, details, findQuestion, isListed, runningQuestions, wording, type Question } from './checker'
+import { inviting, invitePanel } from './group'
 import { choices, crowd, pollBody, when } from './poll'
 import { start } from './account'
 
@@ -22,7 +22,7 @@ export function main(vote?: string, question?: number) {
   if (!id) return start()
   const g = groups.get(id), wait = (text: string) => screen(h('div', { class: 'empty' }, h('p', {}, text)))
   if (!g || g.missing || g.offline) return wait(!g ? x.loading : g.missing ? x.missing : x.offline)
-  if (g.members.size < HOLDERS) return screen(few(g))
+  const lone = g.members.size < HOLDERS // too few to vote yet: the question is there to read, with the invite next to it
   const asked = vote ? findQuestion(vote, question!, render) : undefined
   if (vote && !asked) return wait(isListed() && !/^[0-9a-f]{64}$/.test(vote) ? x.missing : x.loading)
 
@@ -32,11 +32,10 @@ export function main(vote?: string, question?: number) {
   if (queue.length && queue.every((i) => skipped.has(idOf(i)))) skipped.clear()
   const stay = staying && g.polls.find((p) => p.id === staying)
   const now = asked ? askedIn(g, asked) ?? asked : stay || queue.find((i) => !skipped.has(idOf(i)))
-  if (!now) return isListed() ? screen(split([h('div', { class: 'panel card' }, h('h1', {}, x.allDone), h('a', { class: 'button gold', href: '#polls' }, x.seePolls))], [crowd(g, undefined, which(g))])) : wait(x.loading)
+  if (!now) return isListed() && !lone ? screen(split([h('div', { class: 'panel card' }, h('h1', {}, x.allDone), h('a', { class: 'button gold', href: '#polls' }, x.seePolls))], [crowd(g, undefined, which(g))])) : wait(x.loading)
 
-  const next = queue.filter((i) => idOf(i) !== idOf(now) && !skipped.has(idOf(i))).slice(0, 4)
-  const more = next.length > 0 && upNext(next, idOf), short = !('q' in now) && !['vote', 'done'].includes(status(g, now)) // a small card: what's next goes below it
-  return screen(split([card(g, now, queue.length > 1), short && more], [crowd(g, 'q' in now ? undefined : now, which(g)), !short && more]))
+  const [, past] = coinVotes(), next = queue.filter((i) => idOf(i) !== idOf(now) && !skipped.has(idOf(i))).slice(0, 5)
+  return screen(split([card(g, now, queue.length > 1), next.length > 0 && upNext(next, idOf)], [crowd(g, 'q' in now ? undefined : now, which(g)), lone && invitePanel(g), past]))
 }
 
 /** The community you are voting in. A menu only when there is more than one. */
@@ -85,7 +84,7 @@ function zcashCard(g: KnownGroup, a: Asked, more: boolean) {
         picked.delete(key)
       } finally { card.classList.remove('steady') }
       render()
-    })))
+    }), g.members.size < HOLDERS ? { label: x.needThree(HOLDERS - g.members.size), open: () => openDialog(x.invite, ...inviting(g)) } : undefined))
   return card
 }
 /** Who opens the result when a poll starts by itself: you and the two longest-standing members, real people first. */
@@ -93,7 +92,3 @@ function keepers(g: KnownGroup) {
   const mine = me(g.id)!.id, all = [...g.members.values()]
   return [g.members.get(mine)!, ...all.filter((m) => m.id !== mine && !m.demo), ...all.filter((m) => m.id !== mine && m.demo)].slice(0, HOLDERS)
 }
-
-/** A community needs three members before it can vote. */
-const few = (g: KnownGroup) => split([h('div', { class: 'panel card' }, h('h1', {}, t().needThree(HOLDERS - g.members.size)), ...inviting(g),
-  h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, t().addDemo))], [crowd(g)])

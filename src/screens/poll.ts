@@ -77,14 +77,14 @@ function ballot(g: KnownGroup, p: Poll) {
     chosen.delete(p.id)
   }))
 }
-/** The answers as coloured tiles, and the Vote button. */
-export function choices(question: string, options: string[], now: number | undefined, pick: (i: number) => void, holders: string[], onSend: (e: Event) => void) {
+/** The answers as coloured tiles, and the Vote button, or another button while voting isn't possible yet. */
+export function choices(question: string, options: string[], now: number | undefined, pick: (i: number) => void, holders: string[], onSend: (e: Event) => void, instead?: { label: string; open: () => void }) {
   const x = t(), label = (i?: number) => (i === undefined ? x.castVote : x.voteFor(options[i]))
   const send = h('button', { type: 'button', class: 'button gold wide', disabled: now === undefined, onclick: onSend }, label(now)) as HTMLButtonElement
   return h('div', { class: 'body' },
     h('div', { class: 'choices', role: 'radiogroup', 'aria-label': question }, ...options.map((o, i) => h('label', { class: `t-${tone(o, i)}` },
       h('input', { type: 'radio', name: 'choice', checked: now === i, onchange: () => { pick(i); send.disabled = false; send.textContent = label(i) } }), h('i', {}), h('span', {}, o)))),
-    send, h('p', { class: 'fine' }, x.voteFinal(holders)))
+    ...instead ? [h('button', { type: 'button', class: 'button gold wide', onclick: instead.open }, instead.label)] : [send, h('p', { class: 'fine' }, x.voteFinal(holders))])
 }
 
 /** Your own vote, hidden until you hold it. Undefined if it was sent from another device. */
