@@ -10,8 +10,8 @@ Category: Governance & Coordination
 
 ## 1. Team
 
-- Name: TODO
-- Role: TODO
+- Name: Fatikh Barysh Aidyn
+- Role: solo participant (idea, product and design direction, testing)
 
 ## 2. Project Description
 
@@ -133,4 +133,6 @@ The code has not been audited. Don't use it for official elections.
 
 ## Built with AI
 
-The code, tests, translations and this README were written with Claude Code during Zcash Build Weekend. No work was done before the event.
+Fatikh chose the problem and the category, set the user flow (landing, sign-up, main screen, vote, results), rejected several designs, reviewed the screens and the demo, and decided what went in.
+
+Claude Code wrote the code, tests, translations and this README, and made the demo video. The video's voice is computer-generated. Everything was made during Zcash Build Weekend.
