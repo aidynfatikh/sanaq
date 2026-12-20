@@ -1,9 +1,7 @@
 // Runs the check of one real Zcash vote and remembers it, so every screen shows the same result.
 import { compareServers, getConfig, loadVote } from './api'
-import { signersOf, type ProposalResult, type Summary, type VoteData } from './verify'
+import { signersOf, type ProposalResult, type VoteData } from './verify'
 
-export const UNITS_PER_ZEC = 8 // the vote chain counts in steps of 0.125 ZEC
-export type Proposal = Summary['proposals'][number]
 export interface Check {
   state: 'checking' | 'done' | 'error'
   data?: VoteData

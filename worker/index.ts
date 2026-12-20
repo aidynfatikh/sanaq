@@ -48,7 +48,7 @@ const addMember = (db: D1Database, group: string, m: Member) =>
   db.prepare('INSERT OR IGNORE INTO members (grp, id, name, key, proof, demo, sig) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(group, m.id, m.name, m.key, m.proof, m.demo ? 1 : 0, m.sig)
 
 const now = () => Math.floor(Date.now() / 1000)
-interface PollRow { id: string; grp: string; def: string; creator: string; ends: number; closed: number }
+interface PollRow { id: string; grp: string; def: string; creator: string; ends: number; closed: number; close_sig: string | null }
 const isClosed = (p: PollRow) => !!p.closed || p.ends <= now()
 
 async function groups(req: Request, db: D1Database, id?: string, action?: string): Promise<unknown> {
@@ -75,31 +75,37 @@ async function groups(req: Request, db: D1Database, id?: string, action?: string
     return {
       ...group,
       members: (members.results as (Omit<Member, 'demo'> & { demo: number })[]).map((m) => ({ ...m, demo: !!m.demo })),
-      polls: (polls.results as unknown as PollRow[]).map((p) => ({ ...JSON.parse(p.def), closed: isClosed(p), voted: of(voted, p.id), turned: of(turned, p.id) })),
+      polls: (polls.results as unknown as PollRow[]).map((p) => ({ ...JSON.parse(p.def), closed: isClosed(p), ...(p.close_sig && { closeSig: p.close_sig }), voted: of(voted, p.id), turned: of(turned, p.id) })),
     }
   }
 
   need(req.method === 'POST', 405)
   const b = await body(req)
   if (action === 'members') {
-    const count = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE grp = ?').bind(id).first<{ n: number }>()
-    need(count!.n < MAX_MEMBERS, 409, 'full')
-    await addMember(db, id, await member(b, id)).run()
+    const m = await member(b, id), here = (await db.prepare('SELECT id, name FROM members WHERE grp = ?').bind(id).all<{ id: string; name: string }>()).results
+    if (here.some((x) => x.id === m.id)) return { ok: true }
+    need(here.length < MAX_MEMBERS, 409, 'full')
+    need(!here.some((x) => x.name.toLowerCase() === m.name.toLowerCase()), 409, 'name taken')
+    await addMember(db, id, m).run()
     return { ok: true }
   }
   if (action === 'polls') {
+    const about = b.about === undefined ? undefined : obj(b.about)
     const p: PollDef = {
       id: str(b.id, ID), group: id, question: text(b.question, 140),
       options: list(b.options, 2, 5).map((o) => text(o, 60)),
       holders: list(b.holders, HOLDERS, HOLDERS).map((h) => str(h, MEMBER)), keys: list(b.keys, HOLDERS, HOLDERS).map((k) => str(k, B32)),
       ends: Number(b.ends), creator: str(b.creator, MEMBER), nonce: str(b.nonce, ID), sig: str(b.sig, B64),
+      voters: list(b.voters, HOLDERS, MAX_MEMBERS).map((v) => str(v, MEMBER)),
+      ...(about && { about: { vote: str(about.vote, MEMBER), question: Number(about.question) } }),
     }
     need(new Set(p.options).size === p.options.length && new Set(p.holders).size === HOLDERS)
     need(Number.isInteger(p.ends) && p.ends > now() && p.ends <= now() + MAX_DAYS * 86400)
+    need(new Set(p.voters).size === p.voters!.length && (!p.about || (Number.isInteger(p.about.question) && p.about.question >= 0)))
     need(pollId(p) === p.id)
     await signed(p.creator, toSign.poll(p.id), p.sig)
     const people = new Map((await db.prepare('SELECT id, key FROM members WHERE grp = ?').bind(id).all<{ id: string; key: string }>()).results.map((m) => [m.id, m.key]))
-    need(people.has(p.creator) && p.holders.every((h, i) => people.get(h) === p.keys[i]), 403, 'not a member')
+    need(people.has(p.creator) && p.holders.every((h, i) => people.get(h) === p.keys[i]) && p.voters!.every((v) => people.has(v)), 403, 'not a member')
     const count = await db.prepare('SELECT COUNT(*) AS n FROM polls WHERE grp = ?').bind(id).first<{ n: number }>()
     need(count!.n < MAX_POLLS, 409, 'full')
     await db.prepare('INSERT OR IGNORE INTO polls (id, grp, def, creator, ends) VALUES (?, ?, ?, ?, ?)').bind(p.id, id, JSON.stringify(p), p.creator, p.ends).run()
@@ -126,8 +132,9 @@ async function polls(req: Request, db: D1Database, id = '', action?: string): Pr
   need(req.method === 'POST', 405)
   const b = await body(req)
   if (action === 'close') {
-    await signed(poll.creator, toSign.close(id), str(b.sig, B64))
-    await db.prepare('UPDATE polls SET closed = 1 WHERE id = ?').bind(id).run()
+    const sig = str(b.sig, B64)
+    await signed(poll.creator, toSign.close(id), sig)
+    await db.prepare('UPDATE polls SET closed = 1, close_sig = ? WHERE id = ?').bind(sig, id).run()
     return { ok: true }
   }
   const who = str(b.member, MEMBER), sig = str(b.sig, B64), n = def.options.length
@@ -137,7 +144,7 @@ async function polls(req: Request, db: D1Database, id = '', action?: string): Pr
       boxes: list(b.boxes, n, n).map(obj).map((x) => ({ box: str(x.box, B64), proof: str(x.proof, B128) })),
     }
     await signed(who, toSign.ballot(id, ballot), sig)
-    need(await db.prepare('SELECT 1 FROM members WHERE grp = ? AND id = ?').bind(poll.grp, who).first(), 403, 'not a member')
+    need(await db.prepare('SELECT 1 FROM members WHERE grp = ? AND id = ?').bind(poll.grp, who).first() && (!def.voters || def.voters.includes(who)), 403, 'not a voter')
     const done = await db.prepare('INSERT OR IGNORE INTO ballots (poll, member, data) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM polls WHERE id = ?1 AND closed = 0 AND ends > ?4)')
       .bind(id, who, JSON.stringify(ballot), now()).run()
     need(done.meta.changes > 0, 409, closed ? 'closed' : 'already voted')

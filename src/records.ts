@@ -4,14 +4,21 @@ import { blake2b } from '@noble/hashes/blake2.js'
 export const HOLDERS = 3
 export const MAX_MEMBERS = 100
 export const MAX_POLLS = 100
+/** Fewer votes than this are never opened: the total would give people away. */
+export const MIN_VOTES = 3
 
 export interface Member { id: string; name: string; key: string; proof: string; demo: boolean; sig: string }
-export interface PollDef { id: string; group: string; question: string; options: string[]; holders: string[]; keys: string[]; ends: number; creator: string; nonce: string; sig: string }
+export interface PollDef { id: string; group: string; question: string; options: string[]; holders: string[]; keys: string[]; ends: number; creator: string; nonce: string; sig: string
+  /** Who may vote, fixed when the vote starts. Missing only in votes made before 20 Dec 2026. */
+  voters?: string[]
+  /** The real Zcash question this vote is about. */
+  about?: { vote: string; question: number }
+}
 export interface Box { box: string; proof: string }
 export interface Ballot { member: string; boxes: Box[]; sum: string; sig: string }
 export interface Part { member: string; parts: { part: string; proof: string }[]; sig: string }
 /** A vote as the server lists it. Locked votes are only included once it is closed. */
-export interface Poll extends PollDef { closed: boolean; voted: string[]; turned: string[] }
+export interface Poll extends PollDef { closed: boolean; closeSig?: string; voted: string[]; turned: string[] }
 export interface PollData { ballots: Ballot[]; parts: Part[] }
 export interface Group { id: string; name: string; members: Member[]; polls: Poll[] }
 
@@ -20,7 +27,8 @@ const line = (...fields: unknown[]) => JSON.stringify(['sanaq-v3', ...fields])
 
 /** A vote's id is a fingerprint of everything in it, so nothing can be changed later without the id changing too. */
 export const pollId = (p: Omit<PollDef, 'id' | 'sig'>) =>
-  hex(blake2b(new TextEncoder().encode(line('poll', p.group, p.question, p.options, p.holders, p.keys, p.ends, p.creator, p.nonce)), { dkLen: 16 }))
+  hex(blake2b(new TextEncoder().encode(line('poll', p.group, p.question, p.options, p.holders, p.keys, p.ends, p.creator, p.nonce,
+    ...(p.voters ? [p.voters, p.about ? [p.about.vote, p.about.question] : null] : []))), { dkLen: 16 }))
 
 export const toSign = {
   member: (group: string, m: Omit<Member, 'sig' | 'proof'>) => line('member', group, m.id, m.name, m.key, m.demo),

@@ -1,5 +1,17 @@
 // Votes already finished on 19 Dec 2026, so the list shows at once. Newer ones are looked up live.
 export interface Vote { id: string; title: string; end: number; count: number }
+export interface OpenVote extends Vote {
+  questions: { id: number; title: string; description?: string; forum_url?: string; options: { index?: number; label: string }[] }[]
+  signers: string[]
+}
+
+export const GRANTS_Q3 = '2cba66eb16c7581a1692cb0b033785da0131059f645a0d2fb4dc2a5131505e01'
+/** The grants that the organisers' announcement lists as funded, as it reads since its correction on 30 Sep 2026. */
+export const ANNOUNCED: Record<string, number[]> = { [GRANTS_Q3]: [4, 14, 17, 22, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37] }
+/** Questions whose encrypted votes are collected in public/votes, with the notice that made them worth recounting. */
+export const RECOUNTS: Record<string, { question: number; news: string }> = {
+  [GRANTS_Q3]: { question: 14, news: 'https://forum.zcashcommunity.com/t/q3-coinholder-directed-retroactive-grants-program-results/57909/3' },
+}
 
 export const FINISHED: Vote[] = [
   { id: '095338dee37c7d27148ce3334d0b7500796a59a2a54ddf9822d382529be4c311', title: "Post-Quantum Signatures and Shielded Pool Changes", end: 1796734800, count: 3 },

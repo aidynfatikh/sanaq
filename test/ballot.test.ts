@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addUp, ballotOk, count, identity, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, tryToOpen, turnKey } from '../src/ballot'
+import { addUp, ballotOk, ballotSet, count, identity, isOver, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, tryToOpen, turnKey } from '../src/ballot'
 import { toSign, type PollData } from '../src/records'
 import { decodePoint, encodePoint, fromB64, G, toB64 } from '../src/verify'
 
@@ -7,7 +7,7 @@ const group = newId()
 function setup(choices: number[], options = ['Mon', 'Wed', 'Fri']) {
   const people = Array.from({ length: Math.max(3, choices.length) }, () => identity(newSeed(), group))
   const list = people.map((p, i) => makeMember(p, group, `P${i}`, false)), members = new Map(list.map((m) => [m.id, m]))
-  const poll = makePoll(people[0], group, { question: 'When?', options, holders: list.slice(0, 3), ends: 2e9 })
+  const poll = makePoll(people[0], group, { question: 'When?', options, holders: list.slice(0, 3), voters: list.map((m) => m.id), ends: 2e9 })
   const ballots = choices.map((c, i) => makeBallot(people[i], poll, c))
   const data = (): PollData => ({ ballots, parts: people.slice(0, 3).map((p) => turnKey(p, poll, ballots, members)) })
   return { people, members, poll, ballots, data }
@@ -15,7 +15,7 @@ function setup(choices: number[], options = ['Mon', 'Wed', 'Fri']) {
 const addOne = (b64: string, at: number) => { const raw = fromB64(b64); raw.set(encodePoint(decodePoint(raw.subarray(at, at + 32)).add(G)), at); return toB64(raw) }
 
 describe('group votes', () => {
-  it.each([[[0, 2, 2, 1, 2], [1, 1, 3]], [[1, 1], [0, 2, 0]]])('counts %j', (choices, totals) => {
+  it.each([[[0, 2, 2, 1, 2], [1, 1, 3]], [[1, 1, 1], [0, 3, 0]]])('counts %j', (choices, totals) => {
     const s = setup(choices)
     expect(s.members.size).toBeGreaterThan(2)
     expect([...s.members.values()].every((m) => memberOk(group, m)) && pollOk(s.poll, s.members)).toBe(true)
@@ -61,9 +61,35 @@ describe('group votes', () => {
     expect(memberOk(group, { ...a, key: b.key, proof: b.proof })).toBe(false)
     expect(memberOk(newId(), a)).toBe(false)
   })
-  it('refuses to open a lone vote', () => {
-    const s = setup([0])
-    expect(() => turnKey(s.people[0], s.poll, s.ballots, s.members)).toThrow()
+  it.each([[[0]], [[0, 1]]])('refuses to open %j: too few votes to hide in', (choices) => {
+    const s = setup(choices)
+    expect(() => turnKey(s.people[0], s.poll, s.ballots, s.members)).toThrow('few')
+  })
+  it('counts only the members the vote started with', () => {
+    const s = setup([0, 1, 2]), late = identity(newSeed(), group)
+    s.members.set(late.id, makeMember(late, group, 'Late', false))
+    expect(addUp(s.poll, [...s.ballots, makeBallot(late, s.poll, 2)], s.members).valid).toHaveLength(3)
+    expect(pollOk({ ...s.poll, voters: [...s.poll.voters!, late.id] }, s.members)).toBe(false)
+  })
+  it('stops a server from singling out a vote by hiding the others', () => {
+    const s = setup([0, 1, 2, 0, 1]), voted = s.people.map((p) => p.id)
+    expect(() => turnKey(s.people[0], s.poll, s.ballots.slice(0, 3), s.members, voted)).toThrow('missing')
+    const broken = [...s.ballots.slice(0, 4), { ...s.ballots[4], sig: s.ballots[3].sig }]
+    expect(() => turnKey(s.people[0], s.poll, broken, s.members, voted)).toThrow('missing')
+    expect(() => turnKey(s.people[0], s.poll, s.ballots, s.members, voted)).not.toThrow()
+  })
+  it('tells two sets of votes apart, but not two orders', () => {
+    const { ballots } = setup([0, 1, 2])
+    expect(ballotSet([...ballots].reverse())).toBe(ballotSet(ballots))
+    expect(ballotSet(ballots.slice(1))).not.toBe(ballotSet(ballots))
+  })
+  it('believes an early close only with the creator’s signature', () => {
+    const { people, poll } = setup([0]), by = (i: number) => ({ ...poll, closeSig: people[i].sign(toSign.close(poll.id)) })
+    expect([isOver(poll, 1e9), isOver(by(1), 1e9), isOver(by(0), 1e9), isOver(poll, 2e9)]).toEqual([false, false, true, true])
+  })
+  it('lets a voter find their exact ballot in the count', () => {
+    const s = setup([0, 1, 2]), r = count(s.poll, s.data(), s.members)
+    expect(r.counted.get(s.people[1].id)).toBe(s.ballots[1].sig)
   })
   it('gives one person unrelated keys in each group', () => {
     const seed = newSeed()

@@ -1,11 +1,11 @@
 import { act, avatar, back, copyButton, header, openDialog, qr, screen, t } from '../app'
 import { h } from '../dom'
-import { HOLDERS, type Member } from '../records'
-import { addDemos, groups, leaveGroup, me, myGroups, runsDemos, startPoll, type KnownGroup } from '../store'
+import { HOLDERS, type Member, type PollDef } from '../records'
+import { addDemos, groups, leaveGroup, me, myGroups, runsDemos, startPoll, status, type KnownGroup } from '../store'
 import { join } from './account'
 import { lists } from './votes'
 
-const DEMO_NAMES = ['Aigerim', 'Timur', 'Dana', 'Marat', 'Saule']
+export const DEMO_NAMES = ['Aigerim', 'Timur', 'Dana', 'Marat', 'Saule']
 const inviteLink = (g: KnownGroup) => `${location.origin}${location.pathname}#g/${g.id}`
 
 /** Every group. Phones only: the sidebar already lists them on wide screens. */
@@ -36,13 +36,14 @@ export function group(id: string) {
     header(g.name,
       h('button', { type: 'button', class: `button ${ready ? 'quiet' : 'gold'}`, onclick: invite }, x.invite),
       ready && h('a', { class: 'button gold', href: `#g/${id}/new` }, x.newVote)),
+    g.stale && h('p', { class: 'notice' }, x.noNet),
     !ready ? h('p', { class: 'notice' }, x.needThree(HOLDERS - people.length)) : g.polls.length ? lists(g.polls.map((p) => ({ g, p })), false) : h('p', { class: 'notice' }, x.noVotes),
     h('section', {}, h('h2', {}, x.people(people.length)),
       h('ul', { class: 'rows' }, ...people.map((m) => person(m, mine.id))),
       h('div', { class: 'links' },
-        !runsDemos(g.id) && h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, x.addDemo),
+        !runsDemos(g.id) && h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES.filter((n) => !people.some((m) => m.name.toLowerCase() === n.toLowerCase())))) }, x.addDemo),
         h('button', { type: 'button', class: 'text danger', onclick: (e: Event) => {
-          if (!sure) { sure = true; (e.currentTarget as HTMLElement).textContent = x.leaveSure; return }
+          if (!sure) { sure = true; (e.currentTarget as HTMLElement).textContent = g.polls.some((p) => status(g, p) === 'key' || (!p.closed && p.holders.includes(mine.id))) ? x.leaveKey : x.leaveSure; return }
           leaveGroup(id)
           location.hash = '#'
         } }, x.leave))))
@@ -54,9 +55,15 @@ export const person = (m: Member, mine: string, ...extra: (Node | false)[]) =>
 // ---- starting a vote ----
 
 const HOURS = [1, 24, 72, 168]
-interface Draft { group: string; question: string; options: string[]; hours: number; holders?: string[] }
+interface Draft { group: string; question: string; options: string[]; hours: number; holders?: string[]; about?: PollDef['about'] }
 const blank = (): Draft => ({ group: '', question: '', options: ['', ''], hours: 24 })
 let draft = blank()
+/** Starts a vote in your own group about a real Zcash question. */
+export function ask(q: Pick<Draft, 'question' | 'options' | 'about'>) {
+  draft = { ...blank(), ...q }
+  const ready = myGroups().find((g) => (groups.get(g.id)?.members.size ?? 0) >= HOLDERS)
+  location.hash = ready ? `#g/${ready.id}/new` : myGroups().length ? `#g/${myGroups()[0].id}` : '#new'
+}
 
 export function newPoll(id: string, redraw: () => void) {
   const found = enter(id)
@@ -75,18 +82,24 @@ export function newPoll(id: string, redraw: () => void) {
   return screen(back(`#g/${id}`, g.name), header(x.newVote), h('form', { class: 'form', onsubmit: (e: Event) => {
     e.preventDefault()
     const options = draft.options.map((o) => o.trim()).filter(Boolean)
-    if (!draft.question.trim() || options.length < 2 || new Set(options).size !== options.length || holders.length !== HOLDERS) return
+    const twice = options.find((o, i) => options.indexOf(o) !== i)
+    for (const i of document.querySelectorAll<HTMLInputElement>('.opt input')) {
+      i.setCustomValidity(twice && i.value.trim() === twice ? x.sameOptions : '')
+      if (!i.reportValidity()) return
+    }
+    if (!draft.question.trim() || options.length < 2 || holders.length !== HOLDERS) return
     act(e, async () => {
-      const pid = await startPoll(g, { question: draft.question.trim(), options, holders: holders.map((i) => g.members.get(i)!), ends: Math.floor(Date.now() / 1000) + draft.hours * 3600 })
+      const pid = await startPoll(g, { question: draft.question.trim(), options, holders: holders.map((i) => g.members.get(i)!), ends: Math.floor(Date.now() / 1000) + draft.hours * 3600, about: draft.about })
       draft = blank()
       location.hash = `#g/${id}/${pid}`
     })
   } },
     choices.length > 1 && h('label', { class: 'field' }, h('span', {}, x.group), h('select', { onchange: (e: Event) => { location.hash = `#g/${(e.target as HTMLSelectElement).value}/new` } },
       ...choices.map((o) => h('option', { value: o.id, selected: o.id === id }, o.name)))),
+    draft.about && h('p', { class: 'notice' }, x.opinion),
     h('label', { class: 'field' }, h('span', {}, x.ask), type(draft.question, '', 140, (v) => { draft.question = v }, x.ask)),
     h('fieldset', { class: 'field' }, h('legend', {}, x.options),
-      ...draft.options.map((o, i) => h('div', { class: 'opt' }, type(o, x.option(i + 1), 60, (v) => { draft.options[i] = v }, x.option(i + 1)),
+      ...draft.options.map((o, i) => h('div', { class: 'opt' }, type(o, x.option(i + 1), 60, (v) => { draft.options[i] = v; for (const o of document.querySelectorAll<HTMLInputElement>('.opt input')) o.setCustomValidity('') }, x.option(i + 1)),
         draft.options.length > 2 && h('button', { type: 'button', 'aria-label': `${x.remove}: ${x.option(i + 1)}`, onclick: () => { draft.options.splice(i, 1); redraw() } }, '×'))),
       draft.options.length < 5 && h('button', { type: 'button', class: 'text', onclick: () => { draft.options.push(''); redraw(); document.querySelectorAll<HTMLInputElement>('.opt input')[draft.options.length - 1].focus() } }, `+ ${x.addOption}`)),
     h('fieldset', { class: 'field' }, h('legend', {}, x.ends),

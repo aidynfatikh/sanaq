@@ -79,7 +79,7 @@ const mul = (p: Point, k: bigint) => p.multiplyUnsafe(mod(k))
 // ---- data from the vote chain ----
 
 export interface Summary {
-  proposals: { id: number; title: string; options: { index?: number; label: string; total_value?: number }[] }[]
+  proposals: { id: number; title: string; description?: string; forum_url?: string; options: { index?: number; label: string; total_value?: number }[] }[]
 }
 export interface Round {
   vote_round_id: string

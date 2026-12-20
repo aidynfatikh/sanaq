@@ -21,6 +21,8 @@ const ICONS = {
   zcash: '<circle cx="10" cy="10" r="7.5"/><path d="M7.3 7.2h5.4l-5.4 5.6h5.4M10 5.3v1.9m0 5.6v1.9"/>',
   settings: '<circle cx="10" cy="7" r="3.2"/><path d="M3.5 17c.3-3.3 3-5 6.5-5s6.2 1.7 6.5 5"/>',
   add: '<path d="M10 4v12M4 10h12"/>',
+  go: '<path d="m8 5 5 5-5 5"/>',
+  down: '<path d="m5 8 5 5 5-5"/>',
 }
 /** Inline SVG from the fixed strings above. */
 export function icon(kind: keyof typeof ICONS): Element {

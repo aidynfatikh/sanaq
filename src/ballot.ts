@@ -2,7 +2,7 @@
 // locked, and only the totals are opened, once all three have helped. Anyone can recheck every step.
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { blake2b } from '@noble/hashes/blake2.js'
-import { HOLDERS, pollId, toSign, type Ballot, type Member, type Part, type PollData, type PollDef } from './records'
+import { HOLDERS, MIN_VOTES, pollId, toSign, type Ballot, type Member, type Part, type PollData, type PollDef } from './records'
 import { challenge, decodePoint, encodePoint, fromB64, G, hashToScalar, N, Pallas, proofIsValid, readLE, scalarBytes, toB64, toHex, type Point } from './verify'
 
 const mod = (a: bigint) => ((a % N) + N) % N
@@ -71,8 +71,9 @@ export function memberOk(group: string, m: Member): boolean {
 
 // ---- starting a vote ----
 
-export function makePoll(me: Identity, group: string, p: { question: string; options: string[]; holders: Member[]; ends: number }): PollDef {
-  const def = { group, question: p.question, options: p.options, holders: p.holders.map((h) => h.id), keys: p.holders.map((h) => h.key), ends: p.ends, creator: me.id, nonce: newId() }
+export interface NewPoll { question: string; options: string[]; holders: Member[]; voters: string[]; ends: number; about?: PollDef['about'] }
+export function makePoll(me: Identity, group: string, p: NewPoll): PollDef {
+  const def = { group, question: p.question, options: p.options, holders: p.holders.map((h) => h.id), keys: p.holders.map((h) => h.key), ends: p.ends, creator: me.id, nonce: newId(), voters: p.voters, ...(p.about && { about: p.about }) }
   const id = pollId(def)
   return { ...def, id, sig: me.sign(toSign.poll(id)) }
 }
@@ -81,7 +82,12 @@ export function makePoll(me: Identity, group: string, p: { question: string; opt
 export function pollOk(p: PollDef, members: Map<string, Member>): boolean {
   return pollId(p) === p.id && members.has(p.creator) && signatureOk(p.creator, toSign.poll(p.id), p.sig)
     && p.holders.length === HOLDERS && new Set(p.keys).size === HOLDERS && p.holders.every((h, i) => members.get(h)?.key === p.keys[i])
+    && (!p.voters || (new Set(p.voters).size === p.voters.length && p.voters.every((v) => members.has(v))))
 }
+
+/** Whether a vote is really over: its time is up, or the person who started it signed that it is closed. */
+export const isOver = (p: PollDef & { closeSig?: string }, now = Date.now() / 1000) =>
+  p.ends <= now || (!!p.closeSig && signatureOk(p.creator, toSign.close(p.id), p.closeSig))
 
 /** Votes are locked to the three holders' keys added together, which no one holds alone. */
 const jointKey = (p: PollDef) => p.keys.reduce<Point>((sum, k) => sum.add(decodePoint(fromB64(k))), Pallas.ZERO)
@@ -136,16 +142,27 @@ export function ballotOk(p: PollDef, b: Ballot): boolean {
 
 /** Adds up the valid votes of real members, one each, without opening any. */
 export function addUp(p: PollDef, ballots: Ballot[], members: Map<string, Member>) {
-  const seen = new Set<string>()
-  const valid = ballots.filter((b) => members.has(b.member) && !seen.has(b.member) && ballotOk(p, b) && !!seen.add(b.member))
+  const seen = new Set<string>(), may = new Set(p.voters ?? members.keys())
+  const valid = ballots.filter((b) => may.has(b.member) && members.has(b.member) && !seen.has(b.member) && ballotOk(p, b) && !!seen.add(b.member))
   const totals = p.options.map((_, i) => ({ c1: sumOf(valid.map((b) => points(b.boxes[i].box)[0])), c2: sumOf(valid.map((b) => points(b.boxes[i].box)[1])) }))
   return { valid, totals }
 }
 
-/** One holder's turn of the key: their part of opening each total, with a proof that it is honest. */
-export function turnKey(me: Identity, p: PollDef, ballots: Ballot[], members: Map<string, Member>): Part {
+/** Why a key holder's device won't open a result. */
+export class Refused extends Error { constructor(public reason: 'few' | 'missing' | 'early' | 'changed') { super(`refused: ${reason}`) } }
+
+/** A fingerprint of a set of votes, whatever order they come in. */
+export const ballotSet = (ballots: Ballot[]) => toHex(blake2b(utf8(JSON.stringify(ballots.map((b) => [b.member, b.sig]).sort())), { dkLen: 16 }))
+
+/**
+ * One holder's turn of the key: their part of opening each total, with a proof that it is honest.
+ * Opening a few hand-picked votes would reveal them, so every member in `expected` must have a signed vote here.
+ */
+export function turnKey(me: Identity, p: PollDef, ballots: Ballot[], members: Map<string, Member>, expected: Iterable<string> = []): Part {
+  const here = new Set(ballots.filter((b) => signatureOk(b.member, toSign.ballot(p.id, b), b.sig)).map((b) => b.member))
+  if ([...expected].some((m) => !here.has(m))) throw new Refused('missing')
   const { valid, totals } = addUp(p, ballots, members)
-  if (valid.length < 2) throw new Error('opening a single vote is refused')
+  if (valid.length < MIN_VOTES) throw new Refused('few')
   const K = mul(G, me.key)
   const parts = totals.map(({ c1 }) => {
     const part = mul(c1, me.key), k = random(), e = challenge(G, K, c1, part, mul(G, k), mul(c1, k))
@@ -161,14 +178,15 @@ export function tryToOpen(box: string, keys: bigint[]): number | undefined {
   return rest.is0() ? 0 : rest.equals(G) ? 1 : undefined
 }
 
-export interface Count { ok: boolean; totals: number[]; counted: string[]; skipped: number }
+/** `counted` maps each counted member to their ballot's signature, so a voter can find their exact ballot. */
+export interface Count { ok: boolean; totals: number[]; counted: Map<string, string>; skipped: number }
 
 /** Once every holder has turned their key, anyone can run this: recheck each vote, add them up, open the totals. */
 export function count(p: PollDef, { ballots, parts }: PollData, members: Map<string, Member>): Count {
-  const bad: Count = { ok: false, totals: p.options.map(() => 0), counted: [], skipped: 0 }
+  const bad: Count = { ok: false, totals: p.options.map(() => 0), counted: new Map(), skipped: 0 }
   try {
     const { valid, totals } = addUp(p, ballots, members)
-    const base = { ...bad, counted: valid.map((b) => b.member), skipped: ballots.length - valid.length }
+    const base = { ...bad, counted: new Map(valid.map((b) => [b.member, b.sig])), skipped: ballots.length - valid.length }
     const found = totals.map(({ c1, c2 }, i) => {
       let rest = c2
       p.holders.forEach((holder, h) => {

@@ -1,6 +1,6 @@
 // What this device knows: your account, your groups, and a checked copy of each group's records.
-import { count, identity, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, turnKey, type Count, type Identity } from './ballot'
-import { toSign, type Ballot, type Group, type Member, type Poll, type PollData } from './records'
+import { ballotSet, count, identity, isOver, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, Refused, turnKey, type Count, type Identity, type NewPoll } from './ballot'
+import { MIN_VOTES, toSign, type Ballot, type Group, type Member, type Poll, type PollData } from './records'
 
 export interface Profile { name: string; seed: string }
 interface Demo { name: string; seed: string }
@@ -11,6 +11,20 @@ export class ApiError extends Error { constructor(public status: number, message
 let saved: Saved = { groups: [], demos: {} }
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem('sanaq') ?? '{}') } } catch { /* storage blocked: the account lasts as long as the tab */ }
 const save = () => { try { localStorage.setItem('sanaq', JSON.stringify(saved)) } catch { /* storage blocked */ } }
+
+// Kept apart from the account, so the link that moves an account never carries how you voted.
+/** Your vote as you sent it. */
+interface Receipt { choice: number; ballot: Ballot }
+/** What this device knows about a vote it helps open: who has voted, and which set of votes it opened. */
+interface Guard { seen: string[]; opened?: string }
+const shelf = <T>(key: string) => {
+  let all: Record<string, T> = {}
+  try { all = JSON.parse(localStorage.getItem(key) ?? '{}') } catch { /* storage blocked */ }
+  const store = () => { try { localStorage.setItem(key, JSON.stringify(all)) } catch { /* storage blocked */ } }
+  return { get: (id: string): T | undefined => all[id], set: (id: string, v: T) => { all[id] = v; store() }, drop: (id: string) => { delete all[id]; store() } }
+}
+const receipts = shelf<Receipt>('sanaq-votes'), guards = shelf<Guard>('sanaq-guard')
+const sending = new Set<string>()
 
 let changed = () => {}
 export const onChange = (fn: () => void) => { changed = fn }
@@ -38,6 +52,8 @@ function identityOf(seed: string, group: string): Identity {
   return identities.get(k)!
 }
 export const me = (group: string) => (saved.profile && saved.groups.some((g) => g.id === group) ? identityOf(saved.profile.seed, group) : undefined)
+/** Whether you joined this group before and then left it on this device. */
+export const wasIn = (g: KnownGroup) => !!saved.profile && g.members.has(identityOf(saved.profile.seed, g.id).id)
 export const runsDemos = (group: string) => !!saved.demos[group]?.length
 
 // ---- server ----
@@ -54,10 +70,9 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 
 // ---- groups, checked ----
 
-export interface KnownGroup { id: string; name: string; members: Map<string, Member>; polls: Poll[]; missing?: boolean; offline?: boolean }
+export interface KnownGroup { id: string; name: string; members: Map<string, Member>; polls: Poll[]; missing?: boolean; offline?: boolean; stale?: boolean }
 export const groups = new Map<string, KnownGroup>()
 const results = new Map<string, Count>()
-const boxes = new Map<string, PollData>()
 const checkedMembers = new Map<string, boolean>()
 const checkedPolls = new Map<string, boolean>()
 const raw = new Map<string, string>()
@@ -70,28 +85,41 @@ const remember = (cache: Map<string, boolean>, key: string, check: () => boolean
 export async function sync(id: string): Promise<void> {
   try {
     const g = await api<Group>(`groups/${id}`), text = JSON.stringify(g)
-    if (raw.get(id) === text && !groups.get(id)?.offline) return
+    const before = groups.get(id)
+    if (raw.get(id) === text && before && !before.offline && !before.stale) return
     raw.set(id, text)
     const members = new Map(g.members.filter((m) => remember(checkedMembers, `${id}:${JSON.stringify(m)}`, () => memberOk(id, m))).map((m) => [m.id, m]))
     const polls = g.polls.filter((p) => p.group === id && (checkedPolls.get(p.id + p.sig) || (pollOk(p, members) && !!checkedPolls.set(p.id + p.sig, true))))
     groups.set(id, { id, name: g.name, members, polls })
+    for (const p of polls) if (holdsKey(p)) noteVoters(p)
     const mine = saved.groups.find((x) => x.id === id)
     if (mine && mine.name !== g.name) { mine.name = g.name; save() }
   } catch (e) {
     const old = groups.get(id)
     if (e instanceof ApiError && e.status === 404) groups.set(id, { id, name: '', members: new Map(), polls: [], missing: true })
     else if (!old) groups.set(id, { id, name: '', members: new Map(), polls: [], offline: true })
-    else return
+    else if (old.stale || old.missing || old.offline) return
+    else old.stale = true
   }
   changed()
 }
 
-export type Status = 'vote' | 'voted' | 'open' | 'key' | 'waiting' | 'few' | 'done'
+const holdsKey = (p: Poll) => p.holders.includes(me(p.group)?.id ?? '') || (saved.demos[p.group] ?? []).some((d) => p.holders.includes(identityOf(d.seed, p.group).id))
+/** A key holder's device remembers everyone it has seen vote, so the server can't quietly drop one later. */
+function noteVoters(p: Poll) {
+  const old = guards.get(p.id), seen = [...new Set([...old?.seen ?? [], ...p.voted])]
+  if (!old || seen.length > old.seen.length) guards.set(p.id, { ...old, seen })
+}
+
+/** Who can vote: fixed at the start, except in older votes. */
+export const votersOf = (g: KnownGroup, p: Poll) => p.voters ?? [...g.members.keys()]
+
+export type Status = 'late' | 'vote' | 'voted' | 'open' | 'key' | 'waiting' | 'few' | 'done'
 export function status(g: KnownGroup, p: Poll): Status {
   const mine = me(g.id)?.id
-  if (!p.closed) return p.voted.includes(mine ?? '') ? 'voted' : mine ? 'vote' : 'open'
-  if (p.voted.length < 2) return 'few'
+  if (!p.closed) return p.voted.includes(mine ?? '') ? 'voted' : !mine ? 'open' : votersOf(g, p).includes(mine) ? 'vote' : 'late'
   if (p.holders.every((h) => p.turned.includes(h))) return 'done'
+  if (p.voted.length < MIN_VOTES) return 'few'
   return mine && p.holders.includes(mine) && !p.turned.includes(mine) ? 'key' : 'waiting'
 }
 export const toDo = (g?: KnownGroup) => g?.polls.filter((p) => ['vote', 'key'].includes(status(g, p))).length ?? 0
@@ -102,15 +130,22 @@ function load<T>(key: string, job: () => Promise<T>) {
   loading.add(key)
   job().then(changed, (e) => console.warn(e)).finally(() => loading.delete(key))
 }
-/** The locked votes of a closed vote. Undefined while they load. */
-export function ballotsOf(p: Poll): Ballot[] | undefined {
-  if (!boxes.has(p.id)) load(`b${p.id}`, async () => { boxes.set(p.id, await api<PollData>(`polls/${p.id}`)) })
-  return boxes.get(p.id)?.ballots
-}
 /** The result, recounted on this device. Undefined while it loads. */
 export function resultOf(g: KnownGroup, p: Poll): Count | undefined {
   if (!results.has(p.id)) load(`r${p.id}`, async () => { results.set(p.id, count(p, await api<PollData>(`polls/${p.id}`), g.members)) })
   return results.get(p.id)
+}
+
+/** Your own vote, if it was sent from this device. */
+export function myVote(p: Poll): (Receipt & { sending: boolean }) | undefined {
+  const r = receipts.get(p.id)
+  return r && r.ballot.member === me(p.group)?.id ? { ...r, sending: sending.has(p.id) } : undefined
+}
+/** What became of your vote in a finished count. Without a receipt, this can only go by what the server lists. */
+export function fate(p: Poll, r: Count): 'counted' | 'left out' | 'replaced' | undefined {
+  const mine = me(p.group)?.id ?? '', sent = myVote(p), found = r.counted.get(mine)
+  if (sent) return found === sent.ballot.sig ? 'counted' : found ? 'replaced' : 'left out'
+  return found ? 'counted' : p.voted.includes(mine) ? 'left out' : undefined
 }
 
 // ---- actions ----
@@ -131,8 +166,7 @@ export async function joinGroup(g: KnownGroup) {
   await addGroup(g.id, g.name)
 }
 export function leaveGroup(id: string) {
-  saved.groups = saved.groups.filter((g) => g.id !== id)
-  delete saved.demos[id]
+  saved.groups = saved.groups.filter((g) => g.id !== id) // demo members' keys stay: a running vote may need them
   save()
 }
 export async function addDemos(group: string, names: string[]) {
@@ -144,14 +178,23 @@ export async function addDemos(group: string, names: string[]) {
     await sync(group)
   }
 }
-export async function startPoll(g: KnownGroup, p: { question: string; options: string[]; holders: Member[]; ends: number }) {
-  const poll = makePoll(me(g.id)!, g.id, p)
+export async function startPoll(g: KnownGroup, p: Omit<NewPoll, 'voters'>) {
+  await sync(g.id) // whoever joined while the form was open can vote too
+  const poll = makePoll(me(g.id)!, g.id, { ...p, voters: [...groups.get(g.id)!.members.keys()] })
   await api(`groups/${g.id}/polls`, poll)
   await sync(g.id)
   return poll.id
 }
 export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id)!) {
-  await api(`polls/${p.id}/ballots`, makeBallot(who, p, choice))
+  const mine = who.id === me(g.id)?.id, sent = mine ? myVote(p) : undefined
+  const ballot = sent?.ballot ?? makeBallot(who, p, choice) // sending again always sends the same ballot
+  if (mine && !sent) receipts.set(p.id, { choice, ballot })
+  if (mine) sending.add(p.id)
+  try { await api(`polls/${p.id}/ballots`, ballot) } catch (e) {
+    const refused = e instanceof ApiError && e.status < 500
+    if (mine && !sent && refused) receipts.drop(p.id)
+    if (!(sent && refused && e.message === 'already voted')) throw e // it had arrived after all
+  } finally { sending.delete(p.id) }
   await sync(g.id)
 }
 export async function closePoll(g: KnownGroup, p: Poll) {
@@ -159,8 +202,15 @@ export async function closePoll(g: KnownGroup, p: Poll) {
   await sync(g.id)
 }
 export async function turn(g: KnownGroup, p: Poll, who = me(g.id)!) {
-  const data = boxes.get(p.id) ?? await api<PollData>(`polls/${p.id}`)
-  await api(`polls/${p.id}/parts`, turnKey(who, p, data.ballots, g.members))
+  const { ballots } = await api<PollData>(`polls/${p.id}`)
+  const guard = guards.get(p.id), set = ballotSet(ballots), mine = myVote(p)
+  if (p.voters && !isOver(p)) throw new Refused('early')
+  // Opening two different sets would reveal the difference between them, so a device only ever opens one.
+  if (guard?.opened && guard.opened !== set) throw new Refused('changed')
+  if (mine && !ballots.some((b) => b.sig === mine.ballot.sig)) throw new Refused('missing')
+  const part = turnKey(who, p, ballots, g.members, [...p.voted, ...guard?.seen ?? []])
+  guards.set(p.id, { seen: guard?.seen ?? p.voted, opened: set })
+  await api(`polls/${p.id}/parts`, part)
   await sync(g.id)
 }
 
@@ -173,7 +223,7 @@ export async function demoStep(id: string) {
   const people = demos.map((d) => identityOf(d.seed, id)).filter((x) => g.members.has(x.id))
   for (const p of g.polls) {
     const s = status(g, p)
-    const voter = !p.closed && people.find((x) => !p.voted.includes(x.id))
+    const may = votersOf(g, p), voter = !p.closed && people.find((x) => may.includes(x.id) && !p.voted.includes(x.id))
     // Demo holders wait for the real ones, so a person always starts the opening.
     const realDone = p.holders.every((h) => p.turned.includes(h) || people.some((x) => x.id === h))
     const holder = p.closed && s !== 'few' && s !== 'done' && realDone && people.find((x) => p.holders.includes(x.id) && !p.turned.includes(x.id))

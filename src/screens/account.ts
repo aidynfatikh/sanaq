@@ -1,7 +1,7 @@
 import { act, avatar, back, copyButton, header, language, qr, render, screen, setLanguage, t } from '../app'
 import { h } from '../dom'
 import { LANGS, type Lang } from '../i18n'
-import { createGroup, exportAccount, joinGroup, profile, readAccount, setName, useAccount, type KnownGroup } from '../store'
+import { createGroup, exportAccount, joinGroup, profile, readAccount, setName, useAccount, wasIn, type KnownGroup } from '../store'
 
 const field = (label: string, value = '', max = 40) => {
   const input = h('input', { required: true, maxlength: max, autocomplete: 'off', value }) as HTMLInputElement
@@ -13,7 +13,10 @@ const filled = (...inputs: (HTMLInputElement | undefined)[]) => {
   return !empty
 }
 /** Asked once, the first time it is needed. This is the whole sign-up. */
-const nameField = () => (profile() ? undefined : field(t().yourName))
+const nameField = (taken: string[] = []) => {
+  const name = profile()?.name
+  return name && !taken.includes(name.toLowerCase()) ? undefined : field(t().yourName, name)
+}
 
 export function newGroup() {
   const x = t(), name = field(x.groupName, '', 60), who = nameField()
@@ -28,7 +31,7 @@ export function newGroup() {
 }
 
 export function join(g: KnownGroup) {
-  const x = t(), who = nameField(), people = [...g.members.values()]
+  const x = t(), people = [...g.members.values()], who = nameField(wasIn(g) ? [] : people.map((m) => m.name.toLowerCase()))
   return screen(header(g.name), h('p', { class: 'meta' }, x.people(people.length)), h('form', { class: 'form', onsubmit: (e: Event) => {
     e.preventDefault()
     if (!filled(who?.input)) return
@@ -52,14 +55,19 @@ export function settings() {
   return screen(header(x.settings),
     h('form', { class: 'form', onsubmit: (e: Event) => {
       e.preventDefault()
-      if (filled(name.input)) { setName(name.input.value.trim()); render() }
-    } }, languages, p && name.el, p && h('button', { type: 'submit', class: 'button gold' }, x.save)),
+      if (!filled(name.input)) return
+      setName(name.input.value.trim())
+      render()
+      const save = document.querySelector('main form [type=submit]')!
+      save.textContent = t().saved
+      setTimeout(() => { save.textContent = t().save }, 1500)
+    } }, languages, p && name.el, p && h('p', { class: 'fine' }, x.renameNote), p && h('button', { type: 'submit', class: 'button gold' }, x.save)),
     move, h('p', { class: 'fine' }, x.prototype))
 }
 
 export function restore(code: string) {
   const x = t(), found = readAccount(code)
-  if (!found) return screen(back('#', x.votesTitle), h('div', { class: 'empty' }, h('p', {}, x.failed)))
+  if (!found) return screen(back('#', x.votesTitle), h('div', { class: 'empty' }, h('p', {}, x.badLink)))
   return screen(header(x.restoreTitle(found.profile!.name)), h('div', { class: 'form' },
     avatar(found.profile!.name, found.profile!.name),
     profile() && profile()!.seed !== found.profile!.seed && h('p', { class: 'soft' }, x.restoreText),

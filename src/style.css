@@ -34,7 +34,7 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 32px 28px 48px; d
 .meta { margin-top: -14px; color: var(--soft); } .soft { color: var(--soft); } .fine { color: var(--soft); font-size: 13px; }
 .button { min-height: 40px; padding: 8px 16px; border-radius: 8px; font-weight: 600; display: inline-grid; place-items: center; white-space: nowrap; } .button:disabled { opacity: .45; }
 .gold { background: var(--gold); } .gold:hover:enabled, a.gold:hover { background: #e9ac10; } .quiet { border: 1px solid var(--line); background: #fff; } .quiet:hover { background: var(--hover); }
-.text { font-weight: 550; padding: 8px 0; justify-self: start; } .text:hover { text-decoration: underline; } .text.danger { color: var(--red); }
+.text { text-align: left; font-weight: 550; padding: 8px 0; justify-self: start; } .text:hover { text-decoration: underline; } .text.danger { color: var(--red); }
 .links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 8px; }
 .problem { color: var(--red); } .empty { display: grid; justify-items: center; gap: 14px; padding: 72px 16px; color: var(--soft); text-align: center; } .empty .button { color: var(--ink); }
 .notice { padding: 14px 16px; border-radius: 10px; background: var(--side); }
@@ -60,8 +60,13 @@ progress { width: 100%; height: 6px; accent-color: var(--green); }
 .track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #edf1f1; overflow: hidden; } .track i { display: block; height: 100%; background: #a9bcc1; } .lead .track i { background: var(--gold); }
 
 /* voting */
-.choices { display: grid; gap: 8px; width: 100%; } .choices button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; text-align: left; overflow-wrap: anywhere; } .choices button:hover { background: var(--hover); }
-.choices i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #93a5aa; } .choices [aria-checked=true] { border-color: var(--ink); font-weight: 600; } .choices [aria-checked=true] i { border: 5.5px solid var(--ink); }
+.choices { display: grid; gap: 8px; width: 100%; } .choices label { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; } .choices label:hover { background: var(--hover); } .choices input { position: absolute; opacity: 0; }
+.choices i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #7d9096; } .choices label:has(:checked) { border-color: var(--ink); font-weight: 600; } .choices :checked + i { border: 5.5px solid var(--ink); } .choices label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.yours { display: grid; gap: 8px; width: 100%; } .peek { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; align-items: center; padding: 10px 14px; border-radius: 9px; background: var(--side); text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .peek:active { background: #e8eded; } .peek span { color: var(--soft); } .peek b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.holders { display: flex; gap: 20px; } .holders li { position: relative; display: grid; justify-items: center; gap: 4px; } .holders .avatar { width: 40px; height: 40px; border-radius: 50%; font-size: 16px; } .holders li:not(.done) .avatar { opacity: .45; } .holders .icon { position: absolute; top: 24px; left: calc(50% + 6px); background: #fff; border-radius: 50%; } .holders small { color: var(--soft); font-size: 13px; }
+.choose { display: flex; flex-wrap: wrap; gap: 8px; } a.notice { display: flex; align-items: center; gap: 12px; } a.notice:hover { background: #edf1f1; } .row > .icon.go, .notice > .icon.go, .row > .icon.down { color: #7d9096; } details[open] .icon.down { transform: rotate(180deg); }
+.recount { display: grid; gap: 12px; justify-items: start; } .link { text-decoration: underline; text-underline-offset: 2px; } .state.no { color: var(--red); } .more .links { align-items: center; margin: 0; } .more .actions { gap: 18px; } .more .button { color: var(--ink); }
+.fresh .track i { animation: grow .5s ease-out; } @keyframes grow { from { width: 0; } } @media (prefers-reduced-motion: reduce) { .fresh .track i { animation: none; } }
 
 /* forms */
 .form { display: grid; gap: 20px; max-width: 480px; } .form > .button { justify-self: start; } section.form { gap: 12px; margin-top: 16px; } section.form h2 { margin: 0; font-size: 15px; color: var(--ink); }
@@ -77,6 +82,6 @@ dialog { margin: auto; border: 0; border-radius: 14px; padding: 22px; width: min
   #app { display: block; } .side { display: none; } main { padding: 18px 16px 96px; min-height: 100dvh; }
   .tabbar { position: fixed; z-index: 1; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
   .tabbar .item { position: relative; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 2px; font-size: 11px; color: var(--soft); background: none; } .tabbar .item > span { flex: none; max-width: 100%; } .tabbar [aria-current] { color: var(--ink); } .tabbar em { position: absolute; top: 2px; left: calc(50% + 6px); line-height: 17px; min-width: 17px; padding: 0 4px; font-size: 11px; color: var(--ink); }
-  input:not([type=radio]), select { font-size: 16px; } .head { flex-wrap: wrap; } .form > .button, .panel > .button { width: 100%; min-height: 46px; } .chip.voted, .chip.waiting, .chip.open, .chip.few { font-size: 13px; }
-  .tag { font-size: 12px; } a.row .won { display: grid; justify-items: end; max-width: 42%; }
+  input:not([type=radio]), select { font-size: 16px; } .head { flex-wrap: wrap; } .form > .button, .panel > .button, .choose, .choose .button { width: 100%; min-height: 46px; } .chip.voted, .chip.waiting, .chip.open, .chip.few { font-size: 13px; }
+  .tag { font-size: 12px; } a.row .won, summary.row .won { display: grid; gap: 0; justify-items: end; max-width: 42%; } .won > span { text-align: right; } .actions:has(> .phone:only-child) { display: none; }
 }

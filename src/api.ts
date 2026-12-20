@@ -1,5 +1,6 @@
+import { readVote, type Sealed } from './chain'
 import { fromB64, signersOf, toHex, type Config, type Round, type Share, type Summary, type VoteData } from './verify'
-import { FINISHED, REHEARSALS, type Vote } from './known'
+import { FINISHED, REHEARSALS, type OpenVote, type Vote } from './known'
 
 const CONFIG_URLS = [
   'https://voting.valargroup.org/prod/dynamic-voting-config.json',
@@ -36,20 +37,20 @@ async function servers(): Promise<string[]> {
 const path = (server: string, name: string, id: string) => `${server}/shielded-vote/v1/${name}/${id}`
 
 /** Finished and open votes whose key is signed by a pinned organisation. */
-export async function listNewVotes(): Promise<{ finished: Vote[]; open: Vote[] }> {
+export async function listNewVotes(): Promise<{ finished: Vote[]; open: OpenVote[] }> {
   const cfg = await getConfig()
   const seen = new Set(FINISHED.map((v) => v.id))
   const ids = Object.keys(cfg.rounds).filter((id) => !seen.has(id) && !REHEARSALS.has(id) && signersOf(id, cfg).length)
   const urls = await servers()
   const rounds = await Promise.all(ids.map((id) =>
-    firstOf(urls.slice(0, 3).map((s) => () => getJson<{ round: Round & { status: number; vote_end_time: number; proposals: unknown[] } }>(path(s, 'round', id))))
+    firstOf(urls.slice(0, 3).map((s) => () => getJson<{ round: Round & { status: number; vote_end_time: number; proposals: OpenVote['questions'] } }>(path(s, 'round', id))))
       .then(({ round }) => ({ id, round })).catch(() => undefined)))
-  const finished: Vote[] = [], open: Vote[] = []
+  const finished: Vote[] = [], open: OpenVote[] = []
   for (const r of rounds) {
     if (!r || r.round.title.startsWith('[TEST]')) continue
     const vote = { id: r.id, title: r.round.title, end: r.round.vote_end_time, count: r.round.proposals.length }
     if (r.round.status === 3) finished.push(vote)
-    else if (r.round.status === 1) open.push(vote)
+    else if (r.round.status === 1) open.push({ ...vote, questions: r.round.proposals, signers: cfg.rounds[r.id].ea_pk === r.round.ea_pk ? signersOf(r.id, cfg) : [] })
   }
   return { finished, open }
 }
@@ -78,4 +79,21 @@ export async function compareServers(id: string, summary: Summary): Promise<{ sa
   const got = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []))
   const agrees = (s: Summary) => { try { return fingerprint(s) === mine } catch { return false } }
   return { same: got.filter(agrees).length, answered: got.length }
+}
+
+/** Looks for one encrypted vote in the block it should be in, asking servers in random order until one has that block. */
+export async function findOnChain(vote: string, question: number, v: Sealed): Promise<boolean> {
+  const start = crypto.getRandomValues(new Uint32Array(1))[0], all = await servers()
+  for (let i = 0; i < all.length; i++) {
+    let txs: string[]
+    try {
+      const { block } = await getJson<{ block: { data: { txs: string[] } } }>(`${all[(start + i) % all.length]}/cosmos/base/tendermint/v1beta1/blocks/${v.height}`, 6_000)
+      txs = block.data.txs
+    } catch { continue } // many servers only keep recent blocks
+    return txs.some((tx) => {
+      const t = readVote(fromB64(tx))
+      return t?.vote === vote && t.question === question && t.option === v.option && toHex(t.box) === toHex(v.box) && toHex(t.nullifier) === toHex(v.nullifier)
+    })
+  }
+  return false
 }

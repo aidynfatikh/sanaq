@@ -1,6 +1,7 @@
 import '@fontsource-variable/onest/wght.css'
 import './style.css'
-import { navigation, onRender, render } from './app'
+import { back, navigation, onRender, render, screen, t } from './app'
+import { h } from './dom'
 import { newGroup, restore, settings } from './screens/account'
 import { checker, zcash } from './screens/checker'
 import { group, groupList, newPoll } from './screens/group'
@@ -19,7 +20,7 @@ function view(): Node[] {
   if (page === 'restore') return restore(id)
   if (page === 'zcash') return zcash()
   if (page === 'check') return checker(id)
-  return votes()
+  return page ? screen(back('#', t().votesTitle), h('div', { class: 'empty' }, h('p', {}, t().badLink))) : votes()
 }
 
 const app = document.getElementById('app')!
@@ -27,7 +28,7 @@ onRender(() => app.replaceChildren(...view()))
 
 const current = () => /^#g\/([0-9a-f]{32})/.exec(location.hash)?.[1]
 /** Pages that group news must not redraw: ones being typed in, and Zcash votes, which update themselves. */
-const steady = () => !!app.querySelector('main form, main .checks')
+const steady = () => !!app.querySelector('main form, main .checks, main .steady')
 
 /** Where the focused element sits in the page, so focus can return there after a redraw. */
 function focusPath(): number[] | undefined {
@@ -54,7 +55,7 @@ function refresh() {
 let pressing = false, late = false
 addEventListener('pointerdown', () => { pressing = true }, true)
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { pressing = false; if (late) { late = false; refresh() } }, 60), true)
-onChange(() => { if (pressing) late = true; else refresh() })
+onChange(() => { active = Date.now(); if (pressing) late = true; else refresh() })
 
 render()
 window.addEventListener('hashchange', () => {
@@ -64,14 +65,15 @@ window.addEventListener('hashchange', () => {
   if (id) sync(id)
 })
 
-// The open group is refreshed often, the others now and then.
-let beat = 0
+// The open group is refreshed often, the others now and then. A page left alone slows down.
+let beat = 0, active = Date.now()
+for (const e of ['pointerdown', 'keydown', 'hashchange', 'visibilitychange']) addEventListener(e, () => { active = Date.now() }, true)
 async function tick() {
   if (!document.hidden) {
     const id = current()
     if (id) { await sync(id); if (me(id)) await demoStep(id) }
     if (beat++ % 12 === 0) for (const g of myGroups()) if (g.id !== id) await sync(g.id)
   }
-  setTimeout(tick, 1600)
+  setTimeout(tick, Date.now() - active < 180_000 ? 1600 : 8000)
 }
 tick()

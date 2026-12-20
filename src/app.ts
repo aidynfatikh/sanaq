@@ -2,7 +2,8 @@
 import { encode } from 'uqr'
 import { h, icon } from './dom'
 import { LANGS, TEXT, type Lang } from './i18n'
-import { groups, myGroups, profile, toDo } from './store'
+import { Refused } from './ballot'
+import { ApiError, groups, myGroups, profile, toDo } from './store'
 
 let lang: Lang = readLang()
 function readLang(): Lang {
@@ -27,8 +28,8 @@ export const render = () => draw()
 const locale = () => (lang === 'kk' ? 'ru' : lang)
 export const num = (n: number, digits = 0) => new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(n)
 export function percent(share: number) {
-  const floored = Math.floor(share * 1000) / 1000 // never round 99.96% up to 100%
-  return new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 1 }).format(floored)
+  const near = Math.round(share * 1000) / 1000, shown = share < 1 && near === 1 ? 0.999 : share > 0 && near === 0 ? 0.001 : near // 100% and 0% only when exact
+  return new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 1 }).format(shown)
 }
 export const usd = (n: number) => `$${num(n)}`
 export function date(seconds: number) {
@@ -107,6 +108,13 @@ export function openDialog(title: string, ...content: Node[]) {
   return d
 }
 
+function reason(err: unknown) {
+  const x = t()
+  if (err instanceof Refused) return { few: x.fewText, missing: x.refusedMissing, early: x.refusedEarly, changed: x.refusedChanged }[err.reason]
+  if (err instanceof ApiError) return err.message === 'name taken' ? x.nameTaken : err.message === 'closed' ? x.closed : x.failed
+  return err instanceof TypeError || (err instanceof DOMException && err.name === 'TimeoutError') ? x.offline : x.failed
+}
+
 /** Runs a button's action once, and shows a failure next to it. */
 export async function act(e: Event, action: () => Promise<unknown>) {
   const el = e.currentTarget as HTMLElement
@@ -116,7 +124,7 @@ export async function act(e: Event, action: () => Promise<unknown>) {
   button.parentElement?.querySelector('.problem')?.remove()
   try { await action() } catch (err) {
     console.error(err)
-    button.after(h('p', { class: 'problem', role: 'alert' }, t().failed))
+    button.after(h('p', { class: 'problem', role: 'alert' }, reason(err)))
   }
   button.disabled = false
 }
