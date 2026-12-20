@@ -112,10 +112,10 @@ async function groups(req: Request, db: D1Database, id?: string, action?: string
     need(people.has(p.creator) && p.holders.every((h, i) => people.get(h) === p.keys[i]) && p.voters!.every((v) => people.has(v)), 403, 'not a member')
     const count = await db.prepare('SELECT COUNT(*) AS n FROM polls WHERE grp = ? AND ends > ?').bind(id, now()).first<{ n: number }>()
     need(count!.n < MAX_POLLS, 409, 'full')
-    // A community asks each Zcash question once. Checked in the insert itself, so two first votes at the same moment can't both start one.
+    // A community asks each Zcash question once. The words count too, so a fake question can't take a real one's place. Checked in the insert itself, so two first votes at the same moment can't both start one.
     const done = await db.prepare(`INSERT OR IGNORE INTO polls (id, grp, def, creator, ends) SELECT ?1, ?2, ?3, ?4, ?5 WHERE ?6 IS NULL OR NOT EXISTS
-      (SELECT 1 FROM polls WHERE grp = ?2 AND id <> ?1 AND json_extract(def, '$.about.vote') = ?6 AND json_extract(def, '$.about.question') = ?7)`)
-      .bind(p.id, id, JSON.stringify(p), p.creator, p.ends, p.about?.vote ?? null, p.about?.question ?? null).run()
+      (SELECT 1 FROM polls WHERE grp = ?2 AND id <> ?1 AND json_extract(def, '$.about.vote') = ?6 AND json_extract(def, '$.about.question') = ?7 AND json_extract(def, '$.question') = ?8 AND json_extract(def, '$.options') = ?9)`)
+      .bind(p.id, id, JSON.stringify(p), p.creator, p.ends, p.about?.vote ?? null, p.about?.question ?? null, p.question, JSON.stringify(p.options)).run()
     need(done.meta.changes > 0 || await db.prepare('SELECT 1 FROM polls WHERE id = ?').bind(p.id).first(), 409, 'already asked')
     return { ok: true }
   }

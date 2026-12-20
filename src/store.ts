@@ -183,18 +183,19 @@ export async function addDemos(group: string, names: string[]) {
     await sync(group)
   }
 }
-/** A community asks each Zcash question once, so that two people voting first at the same moment share one poll. */
-export const askedIn = (g: KnownGroup | undefined, about: { vote: string; question: number }) => g?.polls.find((p) => p.about?.vote === about.vote && p.about.question === about.question)
 export async function startPoll(g: KnownGroup, p: Omit<NewPoll, 'voters'>): Promise<string> {
   await sync(g.id) // whoever joined while the form was open can vote too
-  const old = p.about && askedIn(groups.get(g.id), p.about)
-  if (old) return old.id
+  // A community asks each Zcash question once, so that two people voting first at the same moment share one poll.
+  const key = (o: Pick<NewPoll, 'about' | 'question' | 'options'>) => JSON.stringify([o.about?.vote, o.about?.question, o.question, o.options])
+  const same = () => (p.about ? groups.get(g.id)!.polls.find((o) => key(o) === key(p))?.id : undefined)
+  const old = same()
+  if (old) return old
   const poll = makePoll(me(g.id)!, g.id, { ...p, voters: [...groups.get(g.id)!.members.keys()] })
   try { await api(`groups/${g.id}/polls`, poll) } catch (e) {
     if (!(p.about && e instanceof ApiError && e.message === 'already asked')) throw e
   }
   await sync(g.id)
-  return (p.about && askedIn(groups.get(g.id), p.about)?.id) ?? poll.id
+  return same() ?? poll.id
 }
 export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id)!) {
   const mine = who.id === me(g.id)?.id, sent = mine ? myVote(p) : undefined

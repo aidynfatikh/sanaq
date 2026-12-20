@@ -1,9 +1,9 @@
 // The main screen: one question at a time, from your community and from Zcash's running votes.
 import { act, render, screen, split, t, timeLeft, usd, wordsOf } from '../app'
-import { askedIn, currentGroup, groups, me, myGroups, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
+import { currentGroup, groups, me, myGroups, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
 import { h } from '../dom'
 import { HOLDERS, type Poll } from '../records'
-import { arriving, zcash as coinVotes, canAsk, details, findQuestion, lines, nothing, realQuestion, runningQuestions, wording, type Question } from './checker'
+import { arriving, zcash as coinVotes, canAsk, details, findQuestion, lines, nothing, official, pollOn, realQuestion, runningQuestions, wording, type Question } from './checker'
 import { inviteDialog, invitePanel } from './group'
 import { called, choices, choose, crowd, pollBody, when } from './poll'
 import { start } from './account'
@@ -15,9 +15,8 @@ const picked = new Map<string, number>()
 
 type Asked = { vote: string; end: number; q: Question }
 const keyOf = (a: { vote: string; question: number }) => `${a.vote}/${a.question}`
-const about = (a: Asked) => ({ vote: a.vote, question: a.q.id })
 /** This community's own poll on a Zcash question, if it has one. */
-const pollFor = (g: KnownGroup, a: Asked) => { const p = askedIn(g, about(a)); return p && realQuestion(p, redraw) && p }
+const pollFor = (g: KnownGroup, a: Asked) => pollOn(g, a.vote, a.q.id, redraw)
 /** Draws new data, but never while a vote is being sent: the button would come back to life. */
 const redraw = () => { if (!document.querySelector('main .steady')) render() }
 
@@ -82,7 +81,7 @@ function zcashCard(g: KnownGroup, a: Asked, more: boolean) {
       const choice = picked.get(key)!
       card.classList.add('steady') // the new poll arrives before your vote does: keep this card until both are in
       try {
-        const id = await startPoll(g, { question: ask, options, holders, about: { vote: a.vote, question: a.q.id }, ends: running ? Math.min(a.end, now + 30 * 86400) : now + 86400 })
+        const id = await startPoll(g, { ...official(a.q), holders, about: { vote: a.vote, question: a.q.id }, ends: running ? Math.min(a.end, now + 30 * 86400) : now + 86400 })
         staying = id
         const fresh = groups.get(g.id)!
         const poll = fresh.polls.find((p) => p.id === id)!

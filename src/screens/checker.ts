@@ -1,14 +1,14 @@
 // Zcash's own coinholder votes: the running ones to read and discuss, the finished ones checked on this device.
 import { listNewVotes } from '../api'
-import { back, bars, date, language, num, percent, qr, render, screen, split, stamp, t, usd, wordsOf } from '../app'
+import { back, bars, date, language, num, percent, qr, render, screen, split, stamp, t, usd } from '../app'
 import { forget, known, verdict, watch, type Check } from '../check'
 import { h, icon } from '../dom'
 import { about, funded, parseGrant, sides, UNITS_PER_ZEC, type Proposal } from '../grant'
-import { chainText, tone } from '../i18n'
+import { chainText, TEXT, tone, translated } from '../i18n'
 import { ANNOUNCED, FINISHED, PANELS, PANELS_SOURCE, RECOUNTS, WIND_DOWN, type OpenVote, type Vote } from '../known'
 import type { Poll } from '../records'
 import { recount, type Recount } from '../recount'
-import { askedIn, resultOf, status, type KnownGroup } from '../store'
+import { resultOf, status, type KnownGroup } from '../store'
 
 let finished: Vote[] = FINISHED
 let open: OpenVote[] = []
@@ -74,16 +74,22 @@ export function wording(q: Question) {
   const grant = parseGrant(q.title)
   return { title: grant.usd ? grant.name : name(q.title), usd: grant.usd, ask: (grant.usd ? t().fund(grant.name, usd(grant.usd)) : name(q.title)).slice(0, 140), options: q.options.map((o) => name(o.label)) }
 }
-const plain = (text: string) => text.replace(/[\s,]/g, '')
+const plain = (words: { question: string; options: string[] }, to: (text: string) => string) => JSON.stringify([words.question, ...words.options].map((w) => to(w).replace(/[\s,]/g, '')))
+/** The same question in the words every poll about it is stored in, whatever language its first voter reads. */
+export function official(q: Question) {
+  const grant = parseGrant(q.title), en = (text: string) => chainText(text, 'en')
+  return { question: (grant.usd ? TEXT.en.fund(grant.name, `$${grant.usd.toLocaleString('en')}`) : en(q.title)).slice(0, 140), options: q.options.map((o) => en(o.label)) }
+}
 /** The Zcash question a poll is about, if the poll really asks it: anyone can claim a link, so the words must match too. */
 export function realQuestion(p: Poll, changed: () => void) {
   const found = p.about && findQuestion(p.about.vote, p.about.question, changed)
-  if (!found) return undefined
-  const real = wording(found.q), here = wordsOf(p)
-  return plain(real.ask) === plain(here.question) && plain(real.options.join()) === plain(here.options.join()) ? found : undefined
+  return found && plain(official(found.q), String) === plain(p, (w) => translated(w, 'en')) ? found : undefined
 }
+/** A community's own poll on a Zcash question, if it has one. */
+export const pollOn = (g: KnownGroup | undefined, vote: string, question: number, changed: () => void) =>
+  g?.polls.find((p) => p.about?.vote === vote && p.about.question === question && realQuestion(p, changed))
 /** The text of a poll's Zcash question is still on its way. Answers wait for it, so they never move under your finger. */
-export const arriving = (p: Poll) => !!p.about && !findQuestion(p.about.vote, p.about.question, () => {}) && (finished.some((v) => v.id === p.about!.vote) ? known(p.about.vote)?.state === 'checking' : !listed)
+export const arriving = ({ about: a }: Poll) => !!a && (finished.some((v) => v.id === a.vote) ? known(a.vote)?.state === 'checking' && !known(a.vote)?.data : !listed)
 export const lines = (...widths: number[]) => widths.map((w) => h('i', { class: 'line', style: `width:${w}%`, 'aria-hidden': 'true' }))
 export const canAsk = (q: Question) => { const { options } = wording(q); return options.length >= 2 && options.length <= 5 && options.every((o) => o.length <= 60) }
 
@@ -134,7 +140,7 @@ export const leaning = (list: { name: string; support: number; oppose: number; o
 }))
 /** A real question where coin holders and communities disagreed. The last row is your community's own result, or a way to get one. */
 export function twoSides(g?: KnownGroup) {
-  const x = t(), key = `${WIND_DOWN.vote}/${WIND_DOWN.question}`, poll = askedIn(g, WIND_DOWN), r = g && poll && status(g, poll) === 'done' && realQuestion(poll, () => {}) ? resultOf(g, poll) : undefined
+  const x = t(), key = `${WIND_DOWN.vote}/${WIND_DOWN.question}`, poll = pollOn(g, WIND_DOWN.vote, WIND_DOWN.question, render), r = g && poll && status(g, poll) === 'done' ? resultOf(g, poll) : undefined
   const [support, oppose] = r?.ok ? r.totals : [0, 0], own = support + oppose > 0
   const some = PANELS[WIND_DOWN.title].filter(([name]) => ['ZCAP', 'Zcash Brasil', 'ZecHub'].includes(name))
   return h('section', { class: 'panel' }, h('div', {}, h('h2', {}, x.whoSupports), h('b', { class: 'name' }, name(WIND_DOWN.title))),
