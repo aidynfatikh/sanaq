@@ -92,6 +92,17 @@ describe('group votes', () => {
     expect(() => turnKey(s.people[0], s.poll, s.ballots.slice(0, 3), s.members)).toThrow('early')
     expect(turnKey(s.people[0], { ...s.poll, ends: 1 }, s.ballots.slice(0, 3), s.members).parts).toHaveLength(3)
   })
+  it('won’t open a second sum when the server hides a member', () => {
+    const s = setup([0, 1, 1, 0, 0]), hidden = new Map([...s.members].slice(0, 4))
+    expect(turnKey(s.people[0], s.poll, s.ballots, s.members).parts).toHaveLength(3)
+    expect(() => turnKey(s.people[0], s.poll, s.ballots, hidden)).toThrow('missing')
+    expect(() => turnKey(s.people[0], { ...s.poll, ends: 1 }, s.ballots.slice(0, 4), hidden)).toThrow('missing')
+    expect(pollOk(s.poll, s.members) && !pollOk(s.poll, hidden)).toBe(true)
+  })
+  it('won’t lock a vote for an option that doesn’t exist', () => {
+    const s = setup([0])
+    for (const bad of [-1, 3, undefined as unknown as number]) expect(() => makeBallot(s.people[0], s.poll, bad)).toThrow()
+  })
   it('notices any change to a poll after it was signed', () => {
     const { people, members, poll } = setup([0, 1, 2]), evil = makeMember(identity(newSeed(), group), group, 'E', false)
     const changes = [{ question: 'Who?' }, { options: [...poll.options].reverse() }, { keys: poll.keys.map(() => evil.key) }, { voters: poll.voters!.slice(1) }, { ends: 1 }, { about: { vote: 'a', question: 1 } }, { creator: people[1].id }]

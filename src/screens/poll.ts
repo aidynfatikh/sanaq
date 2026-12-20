@@ -3,13 +3,15 @@ import { communitySides } from '../grant'
 import { tone, translated } from '../i18n'
 import { h, icon } from '../dom'
 import { HOLDERS, type Poll } from '../records'
-import { fate, me, myVote, resultOf, status, turn, vote, votersOf, type KnownGroup } from '../store'
+import { fate, me, myVote, resultOf, status, turn, vote, type KnownGroup } from '../store'
 import { realQuestion, zcashAnswer } from './checker'
 import { enter } from './group'
 
 const chosen = new Map<string, number>()
 /** Keeps an answer picked before the poll existed. */
-export const choose = (poll: string, option: number) => { chosen.set(poll, option) }
+export const choose = (poll: string, option: number) => { chosen.set(poll, option); beaten.add(poll) }
+/** Polls someone else started while you were answering the same question. */
+const beaten = new Set<string>()
 const played = new Set<string>()
 
 export function poll(id: string, pid: string, redraw: () => void) {
@@ -29,7 +31,7 @@ export function poll(id: string, pid: string, redraw: () => void) {
 /** The community, lighting up as its members vote and as their votes are counted. */
 export function crowd(g: KnownGroup, p?: Poll, title?: Node) {
   const x = t(), mine = me(g.id)?.id ?? '', r = p && status(g, p) === 'done' ? resultOf(g, p) : undefined
-  const people = (p ? votersOf(g, p) : [...g.members.keys()]).map((i) => g.members.get(i)!)
+  const people = (p ? p.voters : [...g.members.keys()]).map((i) => g.members.get(i)!)
   const pretend = people.every((m) => m.demo || m.id === mine) && people.some((m) => m.demo) // everyone else is a demo member: say it once
   return h('section', { class: 'panel crowd' }, h('div', { class: 'top' }, title ?? h('b', {}, g.name), pretend && h('small', { class: 'pill' }, x.demo), p && h('span', { 'aria-label': x.voted(p.voted.length, people.length) }, `${p.voted.length}/${people.length}`)),
     p && h('i', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: `width:${(p.voted.length / people.length) * 100}%` })),
@@ -50,14 +52,16 @@ export const called = (g: KnownGroup, id: string) => { const m = g.members.get(i
 export function pollBody(g: KnownGroup, p: Poll, redraw: () => void): HTMLElement {
   const x = t(), s = status(g, p), sent = myVote(p)
   const names = p.holders.filter((i) => !p.turned.includes(i)).map((i) => called(g, i))
+  // The server lists who voted. If you did and it doesn't say so, you should know, whatever happens to the poll.
+  const gone = sent && !sent.sending && !p.voted.includes(me(g.id)?.id ?? '') && stamp(false, x.lost)
   return {
-    vote: () => (!sent || sent.sending ? ballot(g, p) : g.stale ? h('div', { class: 'body' }, yours(p)) : lost(g, p)),
+    vote: () => (!sent || sent.sending ? ballot(g, p) : g.stale && sent.arrived ? h('div', { class: 'body' }, yours(p)) : lost(g, p)),
     voted: () => h('div', { class: 'body' }, yours(p) ?? stamp(true, x.stVoted)),
     open: () => h('div', { class: 'body' }, h('a', { class: 'button gold', href: `#g/${g.id}` }, x.joinAs)),
     late: () => h('div', { class: 'body' }, h('p', {}, x.late)),
-    key: () => h('div', { class: 'body' }, holders(g, p), h('button', { type: 'button', class: 'button gold wide', onclick: (e: Event) => act(e, () => turn(g, p)) }, x.stKey)),
-    waiting: () => h('div', { class: 'body' }, holders(g, p), h('p', {}, x.waitingFor(names.join(', ')))),
-    few: () => h('div', { class: 'body' }, h('p', {}, x.fewText)),
+    key: () => h('div', { class: 'body' }, gone, holders(g, p), h('button', { type: 'button', class: 'button gold wide', onclick: (e: Event) => act(e, () => turn(g, p)) }, x.stKey)),
+    waiting: () => h('div', { class: 'body' }, gone, holders(g, p), h('p', {}, x.waitingFor(names.join(', ')))),
+    few: () => h('div', { class: 'body' }, gone, h('p', {}, x.fewText)),
     done: () => result(g, p, redraw),
   }[s]()
 }
@@ -80,15 +84,17 @@ function ballot(g: KnownGroup, p: Poll) {
   return choices(wordsOf(p).question, wordsOf(p).options, chosen.get(p.id), (i) => chosen.set(p.id, i), p.holders.map((i) => called(g, i)), (e) => act(e, async () => {
     await vote(g, p, chosen.get(p.id)!)
     chosen.delete(p.id)
-  }))
+    beaten.delete(p.id)
+  }), undefined, beaten.has(p.id) ? t().beaten : undefined)
 }
 /** The answers as coloured tiles, and the Vote button, or another button while voting isn't possible yet. */
-export function choices(question: string, options: string[], now: number | undefined, pick: (i: number) => void, holders: string[], onSend: (e: Event) => void, instead?: { label: string; open: () => void }) {
+export function choices(question: string, options: string[], now: number | undefined, pick: (i: number) => void, holders: string[], onSend: (e: Event) => void, instead?: { label: string; open: () => void }, note?: string) {
   const x = t(), label = (i?: number) => (i === undefined ? x.castVote : x.voteFor(options[i]))
   const send = h('button', { type: 'button', class: 'button gold wide', disabled: now === undefined, onclick: onSend }, label(now)) as HTMLButtonElement
   return h('div', { class: 'body' },
     h('div', { class: 'choices', role: 'radiogroup', 'aria-label': question }, ...options.map((o, i) => h('label', { class: `t-${tone(o, i)}` },
       h('input', { type: 'radio', name: 'choice', checked: now === i, onchange: () => { pick(i); send.disabled = false; send.textContent = label(i) } }), h('i', {}), h('span', {}, o)))),
+    note && h('p', { class: 'notice', role: 'status' }, note),
     ...instead ? [h('button', { type: 'button', class: 'button gold wide', onclick: instead.open }, instead.label)] : [send, h('p', { class: 'fine' }, x.voteFinal(holders))])
 }
 
@@ -116,7 +122,7 @@ function result(g: KnownGroup, p: Poll, redraw: () => void) {
   const own = mine && stamp(mine === 'counted', { counted: x.mineIn, 'left out': x.mineOut, replaced: x.mineOther }[mine])
   return h('div', { class: `body${fresh ? ' fresh' : ''}` },
     sum > 0 && bars(wordsOf(p).options.map((label, i) => ({ label, amount: x.votes(r.totals[i]), share: zcash ? zcash.shares[i] : r.totals[i] / sum, lead: zcash ? !zcash.tie && zcash.leads[i] : r.totals[i] === top }))),
-    r.ok && zcash && zcash.sum > 0 && h('p', { class: 'sides own' }, h('span', {}, g.name), h('b', {}, zcash.tie ? x.tie : `${translated(zcash.label, language())} ${percent(zcash.share)}`)),
+    r.ok && zcash && h('p', { class: 'sides own' }, h('span', {}, g.name), h('b', {}, zcash.tie ? x.tie : `${translated(zcash.label, language())} ${percent(zcash.share)}`)),
     r.ok && p.about && coinHolders(p, redraw),
     r.ok && top === sum && h('p', { class: 'soft' }, x.unanimous(wordsOf(p).options[r.totals.indexOf(top)])),
     h('div', { class: 'stamps' }, stamp(r.ok, r.ok ? x.good : x.bad), r.ok && own, r.skipped > 0 && stamp(false, x.skipped(r.skipped))),

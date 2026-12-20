@@ -1,6 +1,6 @@
 // The main screen: one question at a time, from your community and from Zcash's running votes.
 import { act, render, screen, split, t, timeLeft, usd, wordsOf } from '../app'
-import { currentGroup, groups, me, myGroups, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
+import { currentGroup, groups, me, myGroups, myVote, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
 import { h } from '../dom'
 import { HOLDERS, type Poll } from '../records'
 import { arriving, zcash as coinVotes, canAsk, details, findQuestion, lines, nothing, official, pollOn, realQuestion, runningQuestions, wording, type Question } from './checker'
@@ -89,7 +89,12 @@ function zcashCard(g: KnownGroup, a: Asked, more: boolean) {
         if (poll.creator === me(g.id)!.id) await vote(fresh, poll, choice)
         else choose(id, wordsOf(poll).options.indexOf(options[choice]))
         picked.delete(key)
-      } finally { card.classList.remove('steady') }
+      } catch (e) {
+        card.classList.remove('steady')
+        if (staying && groups.get(g.id)?.polls.some((p) => p.id === staying && myVote(p))) render() // the poll exists but your vote didn't arrive: offer to send it again
+        throw e
+      }
+      card.classList.remove('steady')
       render()
     }), g.members.size < HOLDERS ? { label: x.needThree(HOLDERS - g.members.size), open: () => inviteDialog(g) } : undefined))
   return card

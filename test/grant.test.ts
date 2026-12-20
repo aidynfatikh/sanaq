@@ -26,10 +26,12 @@ describe('grants', () => {
     expect(funded({ ...grant(1e6, 0), title: 'Faster blocks?' })).toBeUndefined()
   })
   it('works out a community’s result like the coin holders’', () => {
-    const r = communitySides(['Accept', 'Reject', 'Reject, would fund less', 'Abstain'], [3, 2, 2, 5])
+    const r = communitySides(['Accept', 'Reject', 'Reject, would fund less', 'Abstain'], [3, 2, 2, 5])!
     expect([r.label, r.share, r.tie, r.leads]).toEqual(['Reject', 4 / 7, false, [false, true, true, false]])
     expect(r.shares).toEqual([3 / 7, 2 / 7, 2 / 7, undefined])
-    expect(communitySides(['Support', 'Oppose', 'Abstain'], [2, 2, 1]).tie).toBe(true)
+    expect(communitySides(['Support', 'Oppose', 'Abstain'], [2, 2, 1])?.tie).toBe(true)
+    expect(communitySides(['Support', 'Abstain'], [0, 3])).toBeUndefined()
+    expect(communitySides(['Abstain', 'Abstain, really'], [1, 2])).toBeUndefined() // a made-up poll must not break the page
   })
   it('keeps only links to the organisers’ sites', () => {
     expect(about({ description: 'Text.\n\n- Category: X\n- GitHub: [Issue 1](https://github.com/a/b/issues/1)', forum_url: 'https://evil.example/t/1' }))

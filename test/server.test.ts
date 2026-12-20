@@ -77,6 +77,20 @@ describe('the server', () => {
     expect((await c.start(c.poll())).status).toBe(200)
     expect((await c.start(c.poll())).status).toBe(200) // the community's own questions can repeat
   })
+  it('lets a question be asked again only if the last poll ended with too few votes', async () => {
+    const c = await community(), fund = { question: 'Fund A with $5?', options: ['Accept', 'Reject'], about: { vote: 'ab'.repeat(32), question: 3 } }, now = Date.now()
+    expect((await c.start(c.poll({ ...fund, ends: Math.floor(now / 1000) + 2 }))).status).toBe(400) // too short to be fair
+    const first = c.poll(fund)
+    await c.start(first)
+    for (const x of c.people.slice(0, 2)) await c.call(`polls/${first.id}/ballots`, makeBallot(x, first, 0))
+    expect((await c.start(c.poll(fund, 1))).data.error).toBe('already asked')
+    vi.useFakeTimers({ now: now + 3_700_000, toFake: ['Date'] })
+    const second = c.poll(fund, 1)
+    expect((await c.start(second)).status).toBe(200)
+    for (const x of c.people.slice(0, 3)) await c.call(`polls/${second.id}/ballots`, makeBallot(x, second, 0))
+    vi.setSystemTime(now + 7_500_000)
+    expect((await c.start(c.poll(fund, 2))).data.error).toBe('already asked')
+  })
   it('refuses changed polls, strangers’ polls and a taken name', async () => {
     const c = await community(), p = c.poll(), stranger = identity(newSeed(), c.group)
     expect((await c.start({ ...p, options: ['Wed', 'Mon'] })).status).toBe(400)

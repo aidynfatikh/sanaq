@@ -4,7 +4,7 @@ import { back, bars, date, language, num, percent, qr, render, screen, split, st
 import { forget, known, verdict, watch, type Check } from '../check'
 import { h, icon } from '../dom'
 import { about, funded, parseGrant, sides, UNITS_PER_ZEC, type Proposal } from '../grant'
-import { chainText, TEXT, tone, translated } from '../i18n'
+import { chainText, TEXT, tone } from '../i18n'
 import { ANNOUNCED, FINISHED, PANELS, PANELS_SOURCE, RECOUNTS, WIND_DOWN, type OpenVote, type Vote } from '../known'
 import type { Poll } from '../records'
 import { recount, type Recount } from '../recount'
@@ -66,7 +66,7 @@ export function findQuestion(vote: string, id: number, changed: () => void): { v
   const now = runningQuestions().find((r) => r.vote === vote && r.q.id === id), was = finished.find((v) => v.id === vote)
   if (now || !was) return now
   let told = false
-  const check = known(vote)?.data ? known(vote)! : watch(vote, () => { if (check.data && !told) { told = true; changed() } }), q = check.data?.summary.proposals.find((p) => p.id === id)
+  const check = known(vote)?.data ? known(vote)! : watch(vote, () => { if ((check.data || check.state === 'error') && !told) { told = true; changed() } }), q = check.data?.summary.proposals.find((p) => p.id === id)
   return q && { vote, end: was.end, q }
 }
 /** A question in the reader's language: its short title, and its answers. */
@@ -74,7 +74,6 @@ export function wording(q: Question) {
   const grant = parseGrant(q.title)
   return { title: grant.usd ? grant.name : name(q.title), usd: grant.usd, ask: (grant.usd ? t().fund(grant.name, usd(grant.usd)) : name(q.title)).slice(0, 140), options: q.options.map((o) => name(o.label)) }
 }
-const plain = (words: { question: string; options: string[] }, to: (text: string) => string) => JSON.stringify([words.question, ...words.options].map((w) => to(w).replace(/[\s,]/g, '')))
 /** The same question in the words every poll about it is stored in, whatever language its first voter reads. */
 export function official(q: Question) {
   const grant = parseGrant(q.title), en = (text: string) => chainText(text, 'en')
@@ -83,11 +82,12 @@ export function official(q: Question) {
 /** The Zcash question a poll is about, if the poll really asks it: anyone can claim a link, so the words must match too. */
 export function realQuestion(p: Poll, changed: () => void) {
   const found = p.about && findQuestion(p.about.vote, p.about.question, changed)
-  return found && plain(official(found.q), String) === plain(p, (w) => translated(w, 'en')) ? found : undefined
+  const same = found && official(found.q)
+  return same && same.question === p.question && JSON.stringify(same.options) === JSON.stringify(p.options) ? found : undefined
 }
-/** A community's own poll on a Zcash question, if it has one. */
+/** A community's own poll on a Zcash question, if it has one. One that ended with too few votes doesn't count: the question can be asked again. */
 export const pollOn = (g: KnownGroup | undefined, vote: string, question: number, changed: () => void) =>
-  g?.polls.find((p) => p.about?.vote === vote && p.about.question === question && realQuestion(p, changed))
+  g?.polls.find((p) => p.about?.vote === vote && p.about.question === question && realQuestion(p, changed) && status(g, p) !== 'few')
 /** The text of a poll's Zcash question is still on its way. Answers wait for it, so they never move under your finger. */
 export const arriving = ({ about: a }: Poll) => !!a && (finished.some((v) => v.id === a.vote) ? known(a.vote)?.state === 'checking' && !known(a.vote)?.data : !listed)
 export const lines = (...widths: number[]) => widths.map((w) => h('i', { class: 'line', style: `width:${w}%`, 'aria-hidden': 'true' }))

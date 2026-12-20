@@ -4,7 +4,7 @@ import { communitySides } from '../grant'
 import { tone, translated } from '../i18n'
 import { h, icon } from '../dom'
 import { HOLDERS, type Poll } from '../records'
-import { currentGroup, groups, myGroups, resultOf, status, votersOf, type KnownGroup } from '../store'
+import { currentGroup, groups, myGroups, resultOf, status, type KnownGroup } from '../store'
 import { twoSides, zcash } from './checker'
 
 type Item = { g: KnownGroup; p: Poll }
@@ -28,7 +28,7 @@ export function lists(items: Item[], showGroup: boolean) {
 
 function row({ g, p }: Item, showGroup: boolean) {
   const x = t(), words = wordsOf(p), s = status(g, p), result = s === 'done' ? resultOf(g, p) : undefined
-  let strip: Node | false = !p.closed && h('i', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: `width:${(p.voted.length / votersOf(g, p).length) * 100}%` }))
+  let strip: Node | false = !p.closed && h('i', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: `width:${(p.voted.length / p.voters.length) * 100}%` }))
   let end: Node = h('span', { class: `chip ${s}` }, { vote: x.stVote, key: x.stKey, voted: x.stVoted, open: x.stOpen, late: x.stOpen, waiting: x.stWaiting, few: x.stFew, done: x.checking }[s])
   if (result) {
     const sum = result.totals.reduce((a, b) => a + b, 0), top = Math.max(...result.totals)
@@ -38,5 +38,5 @@ function row({ g, p }: Item, showGroup: boolean) {
     end = h('span', { class: `won${result.ok ? '' : ' wrong'}` }, h('b', {}, label), result.ok && sum > 0 && !tie && h('span', {}, percent(zcash ? zcash.share : top / sum)), !result.ok && icon('bad'))
   }
   return h('li', {}, h('a', { class: 'row', href: `#g/${g.id}/${p.id}` }, showGroup && avatar(g.id, g.name),
-    h('span', { class: 'what' }, h('b', {}, words.question), h('small', {}, [showGroup && g.name, x.voted(p.voted.length, votersOf(g, p).length), !p.closed && timeLeft(p.ends)].filter(Boolean).join(' · ')), strip), end))
+    h('span', { class: 'what' }, h('b', {}, words.question), h('small', {}, [showGroup && g.name, x.voted(p.voted.length, p.voters.length), !p.closed && timeLeft(p.ends)].filter(Boolean).join(' · ')), strip), end))
 }

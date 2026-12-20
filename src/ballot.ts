@@ -78,17 +78,17 @@ export function makePoll(me: Identity, group: string, p: NewPoll): PollDef {
   return { ...def, id, sig: me.sign(toSign.poll(id)) }
 }
 
-/** `members` must already have passed `memberOk`. */
-export function pollOk(p: PollDef, members: Map<string, Member>): boolean {
-  return pollId(p) === p.id && members.has(p.creator) && signatureOk(p.creator, toSign.poll(p.id), p.sig)
+/** `members` must already have passed `memberOk`. `once` may remember the signature check; everything else depends on what the server says now, so it is checked every time. */
+export function pollOk(p: PollDef, members: Map<string, Member>, once = (_key: string, check: () => boolean) => check()): boolean {
+  return pollId(p) === p.id && members.has(p.creator) && once(p.creator + p.id + p.sig, () => signatureOk(p.creator, toSign.poll(p.id), p.sig))
     && p.holders.length === HOLDERS && new Set(p.keys).size === HOLDERS && p.holders.every((h, i) => members.get(h)?.key === p.keys[i])
-    && (!p.voters || (new Set(p.voters).size === p.voters.length && p.voters.every((v) => members.has(v))))
+    && new Set(p.voters).size === p.voters.length && p.voters.every((v) => members.has(v))
 }
 
 /** Whether a vote is really over: its time is up, or every voter has voted. Nobody can end it sooner, not even whoever started it. */
 export const isOver = (p: PollDef, voted: Iterable<string>, now = Date.now() / 1000) => {
   const here = new Set(voted)
-  return p.ends <= now || (!!p.voters && p.voters.every((v) => here.has(v)))
+  return p.ends <= now || p.voters.every((v) => here.has(v))
 }
 
 /** Votes are locked to the three holders' keys added together, which no one holds alone. */
@@ -122,6 +122,7 @@ const sumOf = (list: Point[]) => list.reduce((a, b) => a.add(b), Pallas.ZERO)
 
 /** Locks a choice: one box per option, plus a proof that exactly one of them holds a 1. */
 export function makeBallot(me: Identity, p: PollDef, choice: number): Ballot {
+  if (!(choice in p.options)) throw new Error('no such option')
   const H = jointKey(p)
   const bits = p.options.map((_, i) => lockBit(context(p.id, me.id, i), H, i === choice))
   const r = mod(bits.reduce((n, b) => n + b.r, 0n)), A = sumOf(bits.map((b) => b.A)), B = sumOf(bits.map((b) => b.B)).subtract(G)
@@ -144,7 +145,7 @@ export function ballotOk(p: PollDef, b: Ballot): boolean {
 
 /** Adds up the valid votes of real members, one each, without opening any. */
 export function addUp(p: PollDef, ballots: Ballot[], members: Map<string, Member>) {
-  const seen = new Set<string>(), may = new Set(p.voters ?? members.keys())
+  const seen = new Set<string>(), may = new Set(p.voters)
   const valid = ballots.filter((b) => may.has(b.member) && members.has(b.member) && !seen.has(b.member) && ballotOk(p, b) && !!seen.add(b.member))
   const totals = p.options.map((_, i) => ({ c1: sumOf(valid.map((b) => points(b.boxes[i].box)[0])), c2: sumOf(valid.map((b) => points(b.boxes[i].box)[1])) }))
   return { valid, totals }
@@ -163,7 +164,8 @@ export const ballotSet = (ballots: Ballot[]) => toHex(blake2b(utf8(JSON.stringif
  */
 export function turnKey(me: Identity, p: PollDef, ballots: Ballot[], members: Map<string, Member>, expected: Iterable<string> = []): Part {
   const here = new Set(ballots.filter((b) => signatureOk(b.member, toSign.ballot(p.id, b), b.sig)).map((b) => b.member))
-  if ([...expected].some((m) => !here.has(m))) throw new Refused('missing')
+  // A voter hidden from the member list would silently fall out of the sum, and opening both sums would reveal their vote.
+  if ([...expected].some((m) => !here.has(m)) || [...p.voters, ...here].some((m) => !members.has(m))) throw new Refused('missing')
   if (!isOver(p, here)) throw new Refused('early')
   const { valid, totals } = addUp(p, ballots, members)
   if (valid.length < MIN_VOTES) throw new Refused('few')

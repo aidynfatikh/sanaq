@@ -17,7 +17,7 @@ export function sides(p: Proposal) {
     all.set(key, (all.get(key) ?? 0) + (o.total_value ?? 0))
   }
   const sum = [...all.values()].reduce((a, b) => a + b, 0)
-  const [label, total] = [...all].sort((a, b) => b[1] - a[1])[0]
+  const [label, total] = [...all].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
   const voted = p.options.reduce((n, o) => n + (o.total_value ?? 0), 0), tie = [...all.values()].filter((n) => n === total).length > 1
   return { label, total, sum, voted, tie, share: sum ? total / sum : 0, accept: all.get('Accept') }
 }
@@ -33,10 +33,10 @@ export function funded(p: Proposal): boolean | undefined {
   return parseGrant(p.title).usd && accept !== undefined ? voted >= QUORUM_ZEC * UNITS_PER_ZEC && accept * 2 > sum : undefined
 }
 
-/** A community's result on a Zcash question, worked out exactly like the coin holders'. `options` are in English. */
+/** A community's result on a Zcash question, worked out exactly like the coin holders'. `options` are in English. Undefined if nobody took a side. */
 export function communitySides(options: string[], totals: number[]) {
   const all = sides({ id: 0, title: '', options: options.map((label, index) => ({ index, label, total_value: totals[index] })) })
-  return { ...all, shares: options.map((o, i) => (/^abstain/i.test(o) ? undefined : all.sum ? totals[i] / all.sum : 0)), leads: options.map((o) => o === all.label || (all.label === 'Reject' && /^reject\b/i.test(o))) }
+  return all.sum ? { ...all, shares: options.map((o, i) => (/^abstain/i.test(o) ? undefined : totals[i] / all.sum)), leads: options.map((o) => o === all.label || (all.label === 'Reject' && /^reject\b/i.test(o))) } : undefined
 }
 
 /** What a grant is for, and where to read more. Only links to the two sites the organisers use are kept. */

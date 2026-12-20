@@ -1,6 +1,6 @@
 // What this device knows: your account, your groups, and a checked copy of each group's records.
 import { ballotSet, count, identity, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, Refused, turnKey, type Count, type Identity, type NewPoll } from './ballot'
-import { MIN_VOTES, pollId, type Ballot, type Group, type Member, type Poll, type PollData } from './records'
+import { MIN_VOTES, type Ballot, type Group, type Member, type Poll, type PollData } from './records'
 
 export interface Profile { name: string; seed: string }
 interface Demo { name: string; seed: string }
@@ -14,7 +14,7 @@ const save = () => { try { localStorage.setItem('sanaq', JSON.stringify(saved)) 
 
 // Kept apart from the account, so the link that moves an account never carries how you voted.
 /** Your vote as you sent it. */
-interface Receipt { choice: number; ballot: Ballot }
+interface Receipt { choice: number; ballot: Ballot; arrived?: boolean }
 /** What this device knows about a vote it helps open: who has voted, and which set of votes it opened. */
 interface Guard { seen: string[]; opened?: string }
 const shelf = <T>(key: string) => {
@@ -79,6 +79,8 @@ const results = new Map<string, Count>()
 const checkedMembers = new Map<string, boolean>()
 const checkedPolls = new Map<string, boolean>()
 const raw = new Map<string, string>()
+/** Numbers each request for a group, so a slow old answer never replaces a newer one. */
+const asked = new Map<string, number>(), shown = new Map<string, number>()
 const remember = (cache: Map<string, boolean>, key: string, check: () => boolean) => {
   if (!cache.has(key)) cache.set(key, check())
   return cache.get(key)!
@@ -86,13 +88,17 @@ const remember = (cache: Map<string, boolean>, key: string, check: () => boolean
 
 /** Fetches a group and keeps only records with valid signatures. */
 export async function sync(id: string): Promise<void> {
+  const turn = (asked.get(id) ?? 0) + 1
+  asked.set(id, turn)
   try {
     const g = await api<Group>(`groups/${id}`), text = JSON.stringify(g)
+    if (turn < (shown.get(id) ?? 0)) return // a newer answer is already in: this one was slow
+    shown.set(id, turn)
     const before = groups.get(id)
     if (raw.get(id) === text && before && !before.offline && !before.stale) return
     raw.set(id, text)
     const members = new Map(g.members.filter((m) => remember(checkedMembers, `${id}:${JSON.stringify(m)}`, () => memberOk(id, m))).map((m) => [m.id, m]))
-    const polls = g.polls.filter((p) => p.group === id && pollId(p) === p.id && (checkedPolls.get(p.id + p.sig) || (pollOk(p, members) && !!checkedPolls.set(p.id + p.sig, true)))) // the id is recomputed every time: it covers everything in the poll
+    const polls = g.polls.filter((p) => p.group === id && Array.isArray(p.voters) && pollOk(p, members, (key, check) => remember(checkedPolls, key, check)))
     groups.set(id, { id, name: g.name, members, polls })
     for (const p of polls) if (holdsKey(p)) noteVoters(p)
     const mine = saved.groups.find((x) => x.id === id)
@@ -114,13 +120,10 @@ function noteVoters(p: Poll) {
   if (!old || seen.length > old.seen.length) guards.set(p.id, { ...old, seen })
 }
 
-/** Who can vote: fixed at the start, except in older votes. */
-export const votersOf = (g: KnownGroup, p: Poll) => p.voters ?? [...g.members.keys()]
-
 export type Status = 'late' | 'vote' | 'voted' | 'open' | 'key' | 'waiting' | 'few' | 'done'
 export function status(g: KnownGroup, p: Poll): Status {
   const mine = me(g.id)?.id
-  if (!p.closed) return p.voted.includes(mine ?? '') ? 'voted' : !mine ? 'open' : votersOf(g, p).includes(mine) ? 'vote' : 'late'
+  if (!p.closed) return p.voted.includes(mine ?? '') ? 'voted' : !mine ? 'open' : p.voters.includes(mine) ? 'vote' : 'late'
   if (p.holders.every((h) => p.turned.includes(h))) return 'done'
   if (p.voted.length < MIN_VOTES) return 'few'
   return mine && p.holders.includes(mine) && !p.turned.includes(mine) ? 'key' : 'waiting'
@@ -187,7 +190,7 @@ export async function startPoll(g: KnownGroup, p: Omit<NewPoll, 'voters'>): Prom
   await sync(g.id) // whoever joined while the form was open can vote too
   // A community asks each Zcash question once, so that two people voting first at the same moment share one poll.
   const key = (o: Pick<NewPoll, 'about' | 'question' | 'options'>) => JSON.stringify([o.about?.vote, o.about?.question, o.question, o.options])
-  const same = () => (p.about ? groups.get(g.id)!.polls.find((o) => key(o) === key(p))?.id : undefined)
+  const same = () => (p.about ? groups.get(g.id)!.polls.find((o) => key(o) === key(p) && status(g, o) !== 'few')?.id : undefined)
   const old = same()
   if (old) return old
   const poll = makePoll(me(g.id)!, g.id, { ...p, voters: [...groups.get(g.id)!.members.keys()] })
@@ -206,8 +209,10 @@ export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id
     const refused = e instanceof ApiError && e.status < 500
     if (mine && !sent && refused) receipts.drop(p.id)
     sending.delete(p.id)
-    if (!(sent && refused && e.message === 'already voted')) throw e // it had arrived after all
+    if (!(sent && refused && e.message === 'already voted')) { changed(); throw e } // otherwise it had arrived after all
   }
+  const mineNow = mine && receipts.get(p.id)
+  if (mineNow) receipts.set(p.id, { ...mineNow, arrived: true })
   await sync(g.id) // until the list is fresh, the vote counts as on its way
   sending.delete(p.id)
 }
@@ -232,17 +237,18 @@ export async function demoStep(id: string) {
   const people = demos.map((d) => identityOf(d.seed, id)).filter((x) => g.members.has(x.id))
   for (const p of g.polls) {
     const s = status(g, p)
-    const may = votersOf(g, p), voter = !p.closed && people.find((x) => may.includes(x.id) && !p.voted.includes(x.id))
+    const voter = !p.closed && people.find((x) => p.voters.includes(x.id) && !p.voted.includes(x.id))
     // Demo holders wait for the real ones, so a person always starts the opening.
     const realDone = p.holders.every((h) => p.turned.includes(h) || people.some((x) => x.id === h))
     const holder = p.closed && s !== 'few' && s !== 'done' && realDone && people.find((x) => p.holders.includes(x.id) && !p.turned.includes(x.id))
     if (!voter && !holder) continue
     acting = true
+    let moved = true
     try {
       if (voter) await vote(g, p, crypto.getRandomValues(new Uint32Array(1))[0] % p.options.length, voter)
       else if (holder) await turn(g, p, holder)
-    } catch (e) { console.warn(e) }
+    } catch (e) { console.warn(e); moved = false }
     acting = false
-    return
+    if (moved) return // one step at a time; a poll that is stuck doesn't hold up the others
   }
 }
