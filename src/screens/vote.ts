@@ -5,7 +5,7 @@ import { h } from '../dom'
 import { HOLDERS, type Poll } from '../records'
 import { arriving, zcash as coinVotes, canAsk, details, findQuestion, lines, nothing, official, pollOn, realQuestion, runningQuestions, wording, type Question } from './checker'
 import { inviteDialog, invitePanel } from './group'
-import { called, choices, choose, crowd, pollBody, when } from './poll'
+import { called, choices, choose, crowd, pollBody, stage, steps, when } from './poll'
 import { start } from './account'
 
 /** The poll on screen stays after you vote, until you move on. Skipped questions come back at the end. */
@@ -63,7 +63,7 @@ function card(g: KnownGroup, i: Poll | Asked, more: boolean) {
   const s = status(g, i), mine = s === 'vote' || s === 'key', q = realQuestion(i, redraw)
   staying = i.id
   return h('article', { class: 'panel card' },
-    h('div', { class: 'top' }, h('span', {}, when(i)), mine && more && skip(i.id)),
+    h('div', { class: 'top' }, h('span', {}, when(i)), mine && more && skip(i.id)), steps(stage(g, i)),
     h('h1', {}, wordsOf(i).question), q && s === 'vote' && h('div', { class: 'about' }, ...details(q.vote, q.q, false)),
     ...s === 'vote' && arriving(i) ? lines(96, 88, 60) : [pollBody(g, i, render)],
     !mine && more && h('button', { type: 'button', class: 'button gold wide', onclick: next }, x.next))
@@ -74,7 +74,7 @@ function zcashCard(g: KnownGroup, a: Asked, more: boolean) {
   const x = t(), { ask, options } = wording(a.q), key = keyOf({ vote: a.vote, question: a.q.id }), now = Math.floor(Date.now() / 1000)
   const holders = keepers(g), running = a.end > now + 3600
   const card: HTMLElement = h('article', { class: 'panel card' },
-    h('div', { class: 'top' }, h('span', {}, [running && timeLeft(a.end), x.opinion].filter(Boolean).join(' · ')), more && skip(key)),
+    h('div', { class: 'top' }, h('span', {}, [running && timeLeft(a.end), x.opinion].filter(Boolean).join(' · ')), more && skip(key)), steps(0),
     h('h1', {}, ask),
     h('div', { class: 'about' }, ...details(a.vote, a.q, false)),
     choices(ask, options, picked.get(key), (i) => picked.set(key, i), holders.map((m) => called(g, m.id)), (e) => act(e, async () => {

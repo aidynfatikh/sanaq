@@ -3,7 +3,7 @@ export const LANGS: Record<Lang, string> = { en: 'English', ru: 'Русский'
 
 const en = {
   upNext: 'Up next', voteFor: (o: string) => `Vote: ${o}`, startOwn: 'Start a community',
-  home: 'Vote', vote: 'Vote', polls: 'Polls', community: 'Community', landTitle: 'Your community’s voice in Zcash', landText: 'Vote in secret on Zcash’s real questions. One member, one vote. Every device recounts the result.', getStarted: 'Get started', checkReal: 'Check a real result',
+  home: 'Vote', vote: 'Vote', polls: 'Polls', community: 'Community', landTitle: 'Your community’s voice in Zcash', landText: 'Bring your people together and vote in secret on the questions Zcash is deciding. One person, one vote.', getStarted: 'Get started', checkReal: 'Check a real result',
   coinHolders: 'Coin holders', whoSupports: 'Who supported it', yourCommunity: 'Your community', others: 'Other results: November 2026, without abstentions.', landSource: 'November 2026, without abstentions.', panelsNote: 'Without abstentions. Communities as published by',
   keyNote: 'No email, no password. Your key stays on this device.', haveAccount: 'I already have an account', haveAccountText: 'On your other device: Settings, then “Show link”.', pasteLink: 'Account link',
   communityExample: 'Zcash Kazakhstan', joinText: 'Vote on Zcash together, in secret.',
@@ -29,6 +29,7 @@ const en = {
   // votes
   newVote: 'New poll', ask: 'Question', options: 'Options', option: (n: number) => `Option ${n}`, addOption: 'Add option', remove: 'Remove', ends: 'Ends in', hour: '1 hour', day: '1 day', days: '3 days', week: '1 week',
   holders: 'Who opens the result', holdersHint: 'Choose 3 people you trust. All of them must confirm.', start: 'Start poll',
+  steps: ['Vote', 'Open together', 'Result'], lockedIn: 'Your vote is locked in', chose: 'Your community', readAll: 'Read the proposal', readLess: 'Show less', windDown: 'Should Zcash stop giving out new community grants?',
   stVote: 'Vote', stVoted: 'You voted', stOpen: 'Open', stKey: 'Open result', stWaiting: 'Waiting', stFew: 'Too few votes',
   voted: (a: number, b: number) => `${a} of ${b} voted`, minutesLeft: (n: number) => `${n} min left`, hoursLeft: (n: number) => `${n} h left`, daysLeft: (n: number) => `${n} days left`,
   closed: 'Closed', castVote: 'Vote', fewText: 'At least 3 votes are needed, so that a result can’t give anyone away.',
@@ -75,6 +76,7 @@ const ru: typeof en = {
   needThree: (n) => `Пригласите ещё ${n} ${n === 1 ? 'человека' : 'человек'}`,
   newVote: 'Новый опрос', ask: 'Вопрос', options: 'Варианты', option: (n) => `Вариант ${n}`, addOption: 'Добавить вариант', remove: 'Убрать', ends: 'Длится', hour: '1 час', day: '1 день', days: '3 дня', week: '1 неделю',
   holders: 'Кто откроет результат', holdersHint: 'Выберите троих, кому доверяете. Подтвердить должны все.', start: 'Начать опрос',
+  steps: ['Голосование', 'Открытие', 'Результат'], lockedIn: 'Ваш голос зашифрован и отправлен', chose: 'Ваше сообщество', readAll: 'Читать предложение', readLess: 'Свернуть', windDown: 'Прекратить ли выдавать новые гранты сообществу Zcash?',
   stVote: 'Голосовать', stVoted: 'Вы проголосовали', stOpen: 'Идёт', stKey: 'Открыть результат', stWaiting: 'Ожидание', stFew: 'Мало голосов',
   voted: (a, b) => `Голосов: ${a} из ${b}`, minutesLeft: (n) => `ещё ${n} мин`, hoursLeft: (n) => `ещё ${n} ч`, daysLeft: (n) => `ещё ${n} ${plural(n, 'день', 'дня', 'дней')}`,
   closed: 'Закрыто', castVote: 'Проголосовать', fewText: 'Нужно хотя бы 3 голоса, чтобы результат никого не выдал.',
@@ -116,6 +118,7 @@ const kk: typeof en = {
   needThree: (n) => `Дауыс беру үшін тағы ${n} адам шақырыңыз`,
   newVote: 'Жаңа сауалнама', ask: 'Сұрақ', options: 'Нұсқалар', option: (n) => `${n}-нұсқа`, addOption: 'Нұсқа қосу', remove: 'Алып тастау', ends: 'Ұзақтығы', hour: '1 сағат', day: '1 күн', days: '3 күн', week: '1 апта',
   holders: 'Нәтижені кім ашады', holdersHint: 'Өзіңіз сенетін үш адамды таңдаңыз. Бәрі растауы керек.', start: 'Сауалнаманы бастау',
+  steps: ['Дауыс беру', 'Ашу', 'Нәтиже'], lockedIn: 'Дауысыңыз шифрланып, жіберілді', chose: 'Сіздің қауымдастық', readAll: 'Ұсынысты оқу', readLess: 'Жасыру', windDown: 'Zcash қауымдастығына жаңа гранттар беруді тоқтату керек пе?',
   stVote: 'Дауыс беру', stVoted: 'Дауыс бердіңіз', stOpen: 'Жүріп жатыр', stKey: 'Нәтижені ашу', stWaiting: 'Күтілуде', stFew: 'Дауыс аз',
   voted: (a, b) => `Дауыстар: ${a} / ${b}`, minutesLeft: (n) => `${n} мин қалды`, hoursLeft: (n) => `${n} сағ қалды`, daysLeft: (n) => `${n} күн қалды`,
   closed: 'Аяқталды', castVote: 'Дауыс беру', fewText: 'Нәтиже ешкімді әшкерелемеуі үшін кемінде 3 дауыс керек.',

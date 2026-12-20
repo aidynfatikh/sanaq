@@ -108,12 +108,22 @@ export function zcashAnswer(vote: string, question: number, changed: () => void)
 }
 
 /** What a question is about, with links, and a way to vote on it with your community. */
+const unfolded = new Set<string>()
+/** A long proposal text, shown in part until you ask for all of it. */
+function folded(text: string) {
+  const p = h('p', {}, text), b = h('button', { type: 'button', class: 'text link' })
+  const draw = () => { const open = unfolded.has(text); p.className = open ? '' : 'fold'; b.textContent = open ? t().readLess : t().readAll; b.setAttribute('aria-expanded', String(open)) }
+  b.addEventListener('click', () => { if (!unfolded.delete(text)) unfolded.add(text); draw() })
+  draw()
+  return h('div', {}, p, b)
+}
 export function details(vote: string, p: Question, voting = true) {
   const x = t(), { text, github, forum } = about(p), grant = parseGrant(p.title), short = grant.usd ? grant.name : name(p.title)
   const link = (href: string, label: string) => h('a', { class: 'text', href, target: '_blank', rel: 'noopener noreferrer' }, label, ' ↗')
   return [
     !grant.usd && short !== p.title && language() !== 'en' && h('p', { class: 'soft' }, p.title),
-    text && h('p', {}, text),
+    !voting && p.title === WIND_DOWN.title && h('p', { class: 'plain' }, x.windDown),
+    text && (voting || text.length < 200 ? h('p', {}, text) : folded(text)),
     h('div', { class: 'links' },
       voting && canAsk(p) && h('a', { class: 'button quiet', href: `#vote/${vote}/${p.id}` }, x.askGroup),
       h('span', { class: 'actions' }, forum && link(forum, x.forum), github && link(github, x.application))),
