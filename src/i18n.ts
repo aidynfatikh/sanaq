@@ -3,7 +3,7 @@ export const LANGS: Record<Lang, string> = { en: 'English', ru: 'Русский'
 
 const en = {
   upNext: 'Up next', voteFor: (o: string) => `Vote: ${o}`, startOwn: 'Start a community',
-  home: 'Vote', vote: 'Vote', polls: 'Polls', community: 'Community', landTitle: 'Your community’s voice in Zcash', landText: 'Vote in secret on Zcash’s real questions. One member, one vote. Every result can be recounted by anyone.', getStarted: 'Get started', checkReal: 'Check a real result',
+  home: 'Vote', vote: 'Vote', polls: 'Polls', community: 'Community', landTitle: 'Your community’s voice in Zcash', landText: 'Vote in secret on Zcash’s real questions. One member, one vote. Every device recounts the result.', getStarted: 'Get started', checkReal: 'Check a real result',
   coinHolders: 'Coin holders', whoSupports: 'Who supported it', yourCommunity: 'Your community', landSource: 'November 2026, without abstentions.', panelsNote: 'Without abstentions. Communities as published by',
   keyNote: 'No email, no password. Your key stays on this device.', haveAccount: 'I already have an account', haveAccountText: 'On your other device: Settings, then “Show link”.', pasteLink: 'Account link',
   communityExample: 'Zcash Kazakhstan', joinText: 'Vote on Zcash together, in secret.',
@@ -51,7 +51,7 @@ const plural = (n: number, one: string, few: string, many: string) =>
 
 const ru: typeof en = {
   upNext: 'Дальше', voteFor: (o) => `Голосовать: ${o}`, startOwn: 'Создать сообщество',
-  home: 'Голосовать', vote: 'Голосовать', polls: 'Опросы', community: 'Сообщество', landTitle: 'Голос вашего сообщества в Zcash', landText: 'Тайно голосуйте по реальным вопросам Zcash. Один участник — один голос. Пересчитать любой результат может каждый.', getStarted: 'Начать', checkReal: 'Проверить результат',
+  home: 'Голосовать', vote: 'Голосовать', polls: 'Опросы', community: 'Сообщество', landTitle: 'Голос вашего сообщества в Zcash', landText: 'Тайно голосуйте по реальным вопросам Zcash. Один участник — один голос. Каждое устройство пересчитывает результат.', getStarted: 'Начать', checkReal: 'Проверить результат',
   coinHolders: 'Владельцы монет', whoSupports: 'Кто поддержал', yourCommunity: 'Ваше сообщество', landSource: 'Ноябрь 2026, без воздержавшихся.', panelsNote: 'Без воздержавшихся. Сообщества по данным',
   keyNote: 'Без почты и пароля. Ключ остаётся на этом устройстве.', haveAccount: 'У меня уже есть аккаунт', haveAccountText: 'На другом устройстве: «Настройки», затем «Показать ссылку».', pasteLink: 'Ссылка на аккаунт',
   communityExample: 'Zcash Kazakhstan', joinText: 'Голосуйте по вопросам Zcash вместе и тайно.',
@@ -92,7 +92,7 @@ const ru: typeof en = {
 
 const kk: typeof en = {
   upNext: 'Келесі', voteFor: (o) => `Дауыс беру: ${o}`, startOwn: 'Қауымдастық құру',
-  home: 'Дауыс беру', vote: 'Дауыс беру', polls: 'Сауалнамалар', community: 'Қауымдастық', landTitle: 'Қауымдастығыңыздың Zcash-тегі дауысы', landText: 'Zcash-тің нақты сұрақтарына жасырын дауыс беріңіз. Бір мүше – бір дауыс. Кез келген нәтижені әркім қайта санай алады.', getStarted: 'Бастау', checkReal: 'Нәтижені тексеру',
+  home: 'Дауыс беру', vote: 'Дауыс беру', polls: 'Сауалнамалар', community: 'Қауымдастық', landTitle: 'Қауымдастығыңыздың Zcash-тегі дауысы', landText: 'Zcash-тің нақты сұрақтарына жасырын дауыс беріңіз. Бір мүше – бір дауыс. Нәтижені әр құрылғы қайта санайды.', getStarted: 'Бастау', checkReal: 'Нәтижені тексеру',
   coinHolders: 'Монета иелері', whoSupports: 'Кім қолдады', yourCommunity: 'Қауымдастығыңыз', landSource: '2026 жылғы қараша, қалыс қалғандарсыз.', panelsNote: 'Қалыс қалғандарсыз. Қауымдастықтар дерегі:',
   keyNote: 'Пошта да, құпиясөз де жоқ. Кілт осы құрылғыда қалады.', haveAccount: 'Менде аккаунт бар', haveAccountText: 'Басқа құрылғыда: «Баптаулар», содан кейін «Сілтемені көрсету».', pasteLink: 'Аккаунт сілтемесі',
   communityExample: 'Zcash Kazakhstan', joinText: 'Zcash сұрақтарына бірге, жасырын дауыс беріңіз.',

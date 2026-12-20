@@ -57,8 +57,9 @@ export const isListed = () => listed
 /** What to show in place of a question that isn't there: still loading, no connection, or no such question. */
 export function nothing(vote = ''): HTMLElement {
   const x = t(), failed = unreachable || known(vote)?.state === 'error'
-  return h('div', { class: 'panel card' }, h('h1', {}, failed ? x.offline : !listed || known(vote)?.state === 'checking' ? x.loading : vote ? x.missing : x.allDone),
-    failed ? h('button', { type: 'button', class: 'button gold', onclick: () => { forget(vote); loadVotes(); render() } }, x.retry) : listed && h('a', { class: 'button gold', href: '#polls' }, x.seePolls))
+  if (!failed && (!listed || known(vote)?.state === 'checking')) return h('div', { class: 'panel card', role: 'status', 'aria-label': x.loading }, ...lines(30, 72, 96, 88, 60))
+  return h('div', { class: 'panel card' }, h('h1', {}, failed ? x.offline : vote ? x.missing : x.allDone),
+    failed ? h('button', { type: 'button', class: 'button gold', onclick: () => { forget(vote); loadVotes(); render() } }, x.retry) : h('a', { class: 'button gold', href: '#polls' }, x.seePolls))
 }
 /** One question of a running or finished vote. Undefined while it loads, or if there is none. */
 export function findQuestion(vote: string, id: number, changed: () => void): { vote: string; end: number; q: Question } | undefined {
@@ -81,6 +82,9 @@ export function realQuestion(p: Poll, changed: () => void) {
   const real = wording(found.q), here = wordsOf(p)
   return plain(real.ask) === plain(here.question) && plain(real.options.join()) === plain(here.options.join()) ? found : undefined
 }
+/** The text of a poll's Zcash question is still on its way. Answers wait for it, so they never move under your finger. */
+export const arriving = (p: Poll) => !!p.about && !findQuestion(p.about.vote, p.about.question, () => {}) && (finished.some((v) => v.id === p.about!.vote) ? known(p.about.vote)?.state === 'checking' : !listed)
+export const lines = (...widths: number[]) => widths.map((w) => h('i', { class: 'line', style: `width:${w}%`, 'aria-hidden': 'true' }))
 export const canAsk = (q: Question) => { const { options } = wording(q); return options.length >= 2 && options.length <= 5 && options.every((o) => o.length <= 60) }
 
 /** Zcash's own answer to one question, once this device has checked the vote. */
@@ -241,7 +245,7 @@ function settle(id: string, check: Check) {
     if (mark && !mark.hasChildNodes()) mark.append(icon(r.ok ? 'ok' : 'bad'))
   }
   if (check.state === 'checking') {
-    panel.replaceChildren(h('p', {}, total ? x.checkingOf(check.results.size, total) : x.loading), h('progress', { max: total || 1, value: check.results.size }), ...[70, 82, 64, 58].map((w) => h('i', { class: 'line', style: `width:${w}%`, 'aria-hidden': 'true' })))
+    panel.replaceChildren(h('p', {}, total ? x.checkingOf(check.results.size, total) : x.loading), h('progress', { max: total || 1, value: check.results.size }), ...lines(70, 82, 64, 58))
     return
   }
   const { ok, proofsOk, signed, operators, turned } = verdict(check), { same, answered } = check.servers!

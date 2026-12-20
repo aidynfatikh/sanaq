@@ -3,7 +3,7 @@ import { act, render, screen, split, t, timeLeft, usd, wordsOf } from '../app'
 import { askedIn, currentGroup, groups, me, myGroups, setCurrent, startPoll, status, vote, type KnownGroup } from '../store'
 import { h } from '../dom'
 import { HOLDERS, type Poll } from '../records'
-import { zcash as coinVotes, canAsk, details, findQuestion, nothing, realQuestion, runningQuestions, wording, type Question } from './checker'
+import { arriving, zcash as coinVotes, canAsk, details, findQuestion, lines, nothing, realQuestion, runningQuestions, wording, type Question } from './checker'
 import { inviteDialog, invitePanel } from './group'
 import { called, choices, choose, crowd, pollBody, when } from './poll'
 import { start } from './account'
@@ -66,7 +66,7 @@ function card(g: KnownGroup, i: Poll | Asked, more: boolean) {
   return h('article', { class: 'panel card' },
     h('div', { class: 'top' }, h('span', {}, when(i)), mine && more && skip(i.id)),
     h('h1', {}, wordsOf(i).question), q && s === 'vote' && h('div', { class: 'about' }, ...details(q.vote, q.q, false)),
-    pollBody(g, i, render),
+    ...s === 'vote' && arriving(i) ? lines(96, 88, 60) : [pollBody(g, i, render)],
     !mine && more && h('button', { type: 'button', class: 'button gold wide', onclick: next }, x.next))
 }
 
