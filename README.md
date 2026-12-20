@@ -30,6 +30,8 @@ Checking an official count is hard too. In September 2026 one of 37 grant result
 
 **How to use it.** Press "Get started" and enter a name and a community name. There is no email or password. Pick an answer on the main screen. Three members, you and two others, open the result together once everyone has voted or time is up. To try it alone, press "Try with demo members": they run in your browser, vote at random and are labelled "demo".
 
+**How it was made.** I chose the problem, designed the user flow, and directed and tested the app. The code and demo video were made with Claude Code, and the video's voice is computer-generated. Everything was made during the event.
+
 ## 3. Zcash Integration
 
 Sanaq reads live data from [Zcash's coinholder voting chain](https://github.com/valargroup/vote-sdk). It sends no ZEC and needs no wallet.
@@ -130,9 +132,3 @@ To test by hand:
 - There is no limit yet on how many communities one visitor can create.
 
 The code has not been audited. Don't use it for official elections.
-
-## Built with AI
-
-Fatikh chose the problem and the category, set the user flow (landing, sign-up, main screen, vote, results), rejected several designs, reviewed the screens and the demo, and decided what went in.
-
-Claude Code wrote the code, tests, translations and this README, and made the demo video. The video's voice is computer-generated. Everything was made during Zcash Build Weekend.
