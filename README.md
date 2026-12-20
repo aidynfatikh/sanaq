@@ -24,7 +24,7 @@ Checking an official count is hard too. In September 2026 one of 37 grant result
 - **Gives any community its own secret vote** on the questions coin holders are deciding, or on anything else. Your result then appears next to the coin holders'.
 - **Checks Zcash's coinholder votes in the browser.** It verifies all 37 grant totals in about 6 seconds. For five of those grants it also adds up every encrypted vote.
 
-**What already exists.** Today's panels vote on Helios, and members get an ID and password by email from an organiser. [OpenZcash](https://openzcash.org/coinholders/verify?round=q3-2026) checks published grant totals against the rules. Sanaq adds two things: any group can start its own vote in a minute, and the browser itself checks the operators' decryption proofs and adds up the encrypted votes.
+**What already exists.** Most community panels vote on Helios, with an ID and password sent by email. ZCAP uses [SIV](https://siv.org), also by email. [OpenZcash](https://openzcash.org/coinholders/verify?round=q3-2026) checks published grant totals against the rules. Sanaq adds two things: any group can start its own vote in a minute, and the browser itself checks the operators' decryption proofs and adds up the encrypted votes.
 
 **Who it's for.** Local Zcash communities, grant applicants, and ZEC holders who want to check a result.
 
@@ -101,9 +101,9 @@ Expected result: 56 tests pass. They use real votes saved in the repository, so 
 
 To test by hand:
 
-1. Open "Check a real result" and wait for "All 37 totals are correct". Press "Recount a grant’s votes".
-2. Go to the front page and press "Vote" next to "Your community". Enter a name, press "Try with demo members", pick an answer and press "Vote". When all six have voted, press "Open result".
-3. Open "Polls": your community now has its own bar in the chart.
+1. Open "Check a real result" and wait for "All 37 totals were decrypted correctly". Press "Recount a grant’s votes". Expect "3,952 encrypted votes add up to the result" and "3 of 3 random votes found on the voting chain".
+2. Go to the front page and press "Vote" next to "Your community". Enter a name, press "Try with demo members", pick an answer and press "Vote". When all six have voted, press "Open result". Expect "Recounted on this device" and "Your vote is counted".
+3. Open "Polls": "Demo community" now has its own bar in the chart. (If the demo vote ends with everyone abstaining, there is no bar.)
 
 ## 7. Project Limitations
 

@@ -134,9 +134,9 @@ function question(vote: string, p: Proposal) {
 }
 
 /** How each side leans, abstentions left out. Coin holders weigh by ZEC; a community counts one vote per member. */
-export const leaning = (list: { name: string; support: number; oppose: number; open?: string; coins?: boolean }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
+export const leaning = (list: { name: string; support: number; oppose: number; open?: string; coins?: boolean; own?: boolean; demo?: boolean }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
   const share = s.support / (s.support + s.oppose)
-  return h('li', { class: s.open ? 'you' : s.coins ? 'coins' : '' }, h('span', {}, s.name), s.open ? h('a', { href: s.open }, t().stVote) : h('i', { 'aria-hidden': 'true' }, h('i', { style: `width:${share * 100}%` })), h('b', {}, s.open ? '?' : percent(share)))
+  return h('li', { class: s.open ? 'you' : s.coins ? 'coins' : s.own ? 'own' : '' }, h('span', {}, s.name, s.demo && h('small', {}, t().demo)), s.open ? h('a', { href: s.open }, t().stVote) : h('i', { 'aria-hidden': 'true' }, h('i', { style: `width:${share * 100}%` })), h('b', {}, s.open ? '?' : percent(share)))
 }))
 /** A real question where coin holders and communities disagreed. The last row is your community's own result, or a way to get one. */
 export function twoSides(g?: KnownGroup) {
@@ -144,8 +144,8 @@ export function twoSides(g?: KnownGroup) {
   const [support, oppose] = r?.ok ? r.totals : [0, 0], own = support + oppose > 0
   const soon = !r && g?.polls.some((p) => p.about?.vote === WIND_DOWN.vote && p.about.question === WIND_DOWN.question && status(g, p) === 'done' && (poll || arriving(p)))
   return h('section', { class: 'panel' }, h('div', {}, h('h2', {}, x.whoSupports), h('b', { class: 'name' }, name(WIND_DOWN.title))),
-    leaning([{ name: x.coinHolders, coins: true, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...PANELS[WIND_DOWN.title].map(([name, support, oppose]) => ({ name, support, oppose })), ...soon ? [] : [own ? { name: g!.name, support, oppose } : { name: x.yourCommunity, support, oppose, open: `#vote/${key}` }]]),
-    h('p', { class: 'fine' }, x.landSource, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))
+    leaning([{ name: x.coinHolders, coins: true, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...PANELS[WIND_DOWN.title].map(([name, support, oppose]) => ({ name, support, oppose })), ...soon ? [] : [own ? { name: g!.name, support, oppose, own, demo: g!.name !== x.demoGroup && poll!.voters.some((v) => g!.members.get(v)?.demo) } : { name: x.yourCommunity, support, oppose, open: `#vote/${key}` }]]),
+    h('p', { class: 'fine' }, own ? x.others : x.landSource, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))
 }
 function panels(p: Proposal) {
   const x = t()
@@ -237,7 +237,7 @@ export function checker(id: string) {
   const rows = [...check.data?.summary.proposals ?? []].sort(bySize).map((p) => question(id, p))
   queueMicrotask(() => settle(id, check))
   const grants = check.data?.summary.proposals.some((p) => funded(p) !== undefined)
-  return screen(up, split(check.data ? listing(rows) : [waiting(Math.min(vote.count, 10))], [heading(vote, h('div', { class: 'checks', role: 'status' }), h('p', { class: 'fine' }, grants && `${x.rule} `, x.limits)), onPhone()], 'first'))
+  return screen(up, split(check.data ? listing(rows) : [waiting(Math.min(vote.count, 10))], [heading(vote, h('div', { class: 'checks', role: 'status' }), h('p', { class: 'fine' }, grants && `${x.rule} `, check.data && x.limits)), onPhone()], 'first'))
 }
 
 const opened = (id: number) => document.querySelector<HTMLDetailsElement>(`details[data-q="${id}"]`)

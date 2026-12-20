@@ -1,4 +1,4 @@
-import { act, avatar, back, copyButton, header, language, qr, render, screen, setLanguage, t } from '../app'
+import { act, portrait, back, copyButton, header, language, qr, render, screen, setLanguage, t } from '../app'
 import { h } from '../dom'
 import { LANGS, type Lang } from '../i18n'
 import { GRANTS_Q3 } from '../known'
@@ -67,7 +67,7 @@ export function join(g: KnownGroup) {
       await joinGroup(g)
       location.hash = '#'
     })
-  } }, h('div', { class: 'faces' }, ...people.slice(0, 6).map((m) => avatar(m.id, m.name)), people.length > 6 && h('span', {}, `+${people.length - 6}`)),
+  } }, h('div', { class: 'faces' }, ...people.slice(0, 6).map((m) => portrait(g, m)), people.length > 6 && h('span', {}, `+${people.length - 6}`)),
   h('div', {}, h('h1', {}, g.name), h('p', { class: 'soft' }, x.joinText)), who?.el, h('button', { type: 'submit', class: 'button gold wide' }, x.join))), !profile() && ticker())
 }
 

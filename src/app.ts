@@ -4,7 +4,7 @@ import { h, icon } from './dom'
 import { LANGS, TEXT, tone, translated, type Lang } from './i18n'
 import { Refused } from './ballot'
 import type { Poll } from './records'
-import { ApiError, groups, myGroups, profile, toDo } from './store'
+import { ApiError, groups, myGroups, profile, toDo, type KnownGroup } from './store'
 
 let lang: Lang = readLang()
 function readLang(): Lang {
@@ -47,7 +47,10 @@ export function timeLeft(ends: number) {
 }
 
 const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) % 6
-export const avatar = (id: string, name: string) => h('span', { class: `avatar c${hue(id)}`, 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() ?? '?')
+export const avatar = (id: string, name: string, colour = hue(id)) => h('span', { class: `avatar c${colour}`, 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() ?? '?')
+
+/** A member's avatar. Colours go by the order people joined, so the first six all differ. */
+export const portrait = (g: KnownGroup, m: { id: string; name: string }) => avatar(m.id, m.name, [...g.members.keys()].indexOf(m.id) % 6)
 
 /** Without an account there is only a bar at the top. With one: a sidebar, and the same places at the bottom on phones. */
 export function navigation(): Node[] {

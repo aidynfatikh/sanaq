@@ -1,4 +1,4 @@
-import { act, avatar, back, copyButton, header, openDialog, qr, screen, split, t } from '../app'
+import { act, avatar, portrait, back, copyButton, header, openDialog, qr, screen, split, t } from '../app'
 import { h } from '../dom'
 import { HOLDERS } from '../records'
 import { addDemos, groups, leaveGroup, me, myGroups, runsDemos, startPoll, status, type KnownGroup } from '../store'
@@ -109,6 +109,6 @@ export function newPoll(id: string, redraw: () => void) {
       h('div', { class: 'picks' }, ...people.map((m) => h('button', { type: 'button', 'aria-pressed': String(holders.includes(m.id)), onclick: () => {
         draft.holders = holders.includes(m.id) ? holders.filter((i) => i !== m.id) : [...holders, m.id].slice(-HOLDERS)
         redraw()
-      } }, avatar(m.id, m.name), m.name, m.demo && h('small', {}, x.demo))))),
+      } }, portrait(g, m), m.name, m.demo && h('small', {}, x.demo))))),
     h('button', { type: 'submit', class: 'button gold wide', disabled: holders.length !== HOLDERS }, x.start))))
 }

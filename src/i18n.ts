@@ -4,7 +4,7 @@ export const LANGS: Record<Lang, string> = { en: 'English', ru: 'Русский'
 const en = {
   upNext: 'Up next', voteFor: (o: string) => `Vote: ${o}`, startOwn: 'Start a community',
   home: 'Vote', vote: 'Vote', polls: 'Polls', community: 'Community', landTitle: 'Your community’s voice in Zcash', landText: 'Vote in secret on Zcash’s real questions. One member, one vote. Every device recounts the result.', getStarted: 'Get started', checkReal: 'Check a real result',
-  coinHolders: 'Coin holders', whoSupports: 'Who supported it', yourCommunity: 'Your community', landSource: 'November 2026, without abstentions.', panelsNote: 'Without abstentions. Communities as published by',
+  coinHolders: 'Coin holders', whoSupports: 'Who supported it', yourCommunity: 'Your community', others: 'Other results: November 2026, without abstentions.', landSource: 'November 2026, without abstentions.', panelsNote: 'Without abstentions. Communities as published by',
   keyNote: 'No email, no password. Your key stays on this device.', haveAccount: 'I already have an account', haveAccountText: 'On your other device: Settings, then “Show link”.', pasteLink: 'Account link',
   communityExample: 'Zcash Kazakhstan', joinText: 'Vote on Zcash together, in secret.',
   skip: 'Skip', next: 'Next question', seePolls: 'See polls', allDone: 'You’ve answered everything.', holdersNow: 'Coin holders are voting now', holdersPast: 'What coin holders decided',
@@ -37,7 +37,7 @@ const en = {
   votes: (n: number) => `${n} ${n === 1 ? 'vote' : 'votes'}`,
   // Zcash votes
   questions: (n: number) => `${n} ${n === 1 ? 'question' : 'questions'}`, until: (d: string) => `until ${d}`, search: 'Search',
-  checkingOf: (a: number, b: number) => `Checking ${a} of ${b}`, allGood: (n: number) => `All ${n} totals are correct`,
+  checkingOf: (a: number, b: number) => `Checking ${a} of ${b}`, allGood: (n: number) => `All ${n} totals were decrypted correctly`,
   proofs: (a: number, b: number) => `Opened by ${a} of ${b} operators`, servers: (a: number, b: number) => `${a} of ${b} servers agree`, signed: (names: string) => `Vote key signed by ${names}`, unsigned: 'No valid signature',
   limits: 'This doesn’t prove that every vote was included.', offline: 'Can’t reach the server', retry: 'Try again',
   // settings
@@ -52,7 +52,7 @@ const plural = (n: number, one: string, few: string, many: string) =>
 const ru: typeof en = {
   upNext: 'Дальше', voteFor: (o) => `Голосовать: ${o}`, startOwn: 'Создать сообщество',
   home: 'Голосовать', vote: 'Голосовать', polls: 'Опросы', community: 'Сообщество', landTitle: 'Голос вашего сообщества в Zcash', landText: 'Тайно голосуйте по реальным вопросам Zcash. Один участник — один голос. Каждое устройство пересчитывает результат.', getStarted: 'Начать', checkReal: 'Проверить результат',
-  coinHolders: 'Владельцы монет', whoSupports: 'Кто поддержал', yourCommunity: 'Ваше сообщество', landSource: 'Ноябрь 2026, без воздержавшихся.', panelsNote: 'Без воздержавшихся. Сообщества по данным',
+  coinHolders: 'Владельцы монет', whoSupports: 'Кто поддержал', yourCommunity: 'Ваше сообщество', others: 'Остальные результаты: ноябрь 2026, без воздержавшихся.', landSource: 'Ноябрь 2026, без воздержавшихся.', panelsNote: 'Без воздержавшихся. Сообщества по данным',
   keyNote: 'Без почты и пароля. Ключ остаётся на этом устройстве.', haveAccount: 'У меня уже есть аккаунт', haveAccountText: 'На другом устройстве: «Настройки», затем «Показать ссылку».', pasteLink: 'Ссылка на аккаунт',
   communityExample: 'Zcash Kazakhstan', joinText: 'Голосуйте по вопросам Zcash вместе и тайно.',
   skip: 'Пропустить', next: 'Следующий вопрос', seePolls: 'Смотреть опросы', allDone: 'Вы ответили на всё.', holdersNow: 'Владельцы монет голосуют сейчас', holdersPast: 'Как решили владельцы монет',
@@ -82,7 +82,7 @@ const ru: typeof en = {
   good: 'Пересчитано на этом устройстве', bad: 'Подсчёт не сходится', mineIn: 'Ваш голос учтён', mineOut: 'Ваш голос не учтён', skipped: (n) => `Недействительные голоса: ${n}`, tie: 'Поровну', checking: 'Проверяем…',
   votes: (n) => `${n} ${plural(n, 'голос', 'голоса', 'голосов')}`,
   questions: (n) => `${n} ${plural(n, 'вопрос', 'вопроса', 'вопросов')}`, until: (d) => `до ${d}`, search: 'Поиск',
-  checkingOf: (a, b) => `Проверяем: ${a} из ${b}`, allGood: (n) => `Все итоги верны: ${n}`,
+  checkingOf: (a, b) => `Проверяем: ${a} из ${b}`, allGood: (n) => `Все итоги расшифрованы верно: ${n}`,
   proofs: (a, b) => `Открыли ${a} из ${b} операторов`, servers: (a, b) => `Серверы согласны: ${a} из ${b}`, signed: (names) => `Подпись: ${names}`, unsigned: 'Нет действительной подписи',
   limits: 'Это не доказывает, что учтён каждый голос.', offline: 'Сервер недоступен', retry: 'Ещё раз',
   language: 'Язык', save: 'Сохранить', moveTitle: 'Открыть на другом устройстве', moveText: 'Любой, у кого есть эта ссылка, сможет голосовать от вашего имени.', showLink: 'Показать ссылку', restoreTitle: (name) => `Продолжить как ${name}?`, restoreText: 'Это заменит аккаунт на этом устройстве.', restore: 'Продолжить',
@@ -93,7 +93,7 @@ const ru: typeof en = {
 const kk: typeof en = {
   upNext: 'Келесі', voteFor: (o) => `Дауыс беру: ${o}`, startOwn: 'Қауымдастық құру',
   home: 'Дауыс беру', vote: 'Дауыс беру', polls: 'Сауалнамалар', community: 'Қауымдастық', landTitle: 'Қауымдастығыңыздың Zcash-тегі дауысы', landText: 'Zcash-тің нақты сұрақтарына жасырын дауыс беріңіз. Бір мүше – бір дауыс. Нәтижені әр құрылғы қайта санайды.', getStarted: 'Бастау', checkReal: 'Нәтижені тексеру',
-  coinHolders: 'Монета иелері', whoSupports: 'Кім қолдады', yourCommunity: 'Қауымдастығыңыз', landSource: '2026 жылғы қараша, қалыс қалғандарсыз.', panelsNote: 'Қалыс қалғандарсыз. Қауымдастықтар дерегі:',
+  coinHolders: 'Монета иелері', whoSupports: 'Кім қолдады', yourCommunity: 'Қауымдастығыңыз', others: 'Басқа нәтижелер: 2026 жылғы қараша, қалыс қалғандарсыз.', landSource: '2026 жылғы қараша, қалыс қалғандарсыз.', panelsNote: 'Қалыс қалғандарсыз. Қауымдастықтар дерегі:',
   keyNote: 'Пошта да, құпиясөз де жоқ. Кілт осы құрылғыда қалады.', haveAccount: 'Менде аккаунт бар', haveAccountText: 'Басқа құрылғыда: «Баптаулар», содан кейін «Сілтемені көрсету».', pasteLink: 'Аккаунт сілтемесі',
   communityExample: 'Zcash Kazakhstan', joinText: 'Zcash сұрақтарына бірге, жасырын дауыс беріңіз.',
   skip: 'Өткізіп жіберу', next: 'Келесі сұрақ', seePolls: 'Сауалнамаларды көру', allDone: 'Бәріне жауап бердіңіз.', holdersNow: 'Монета иелері қазір дауыс беруде', holdersPast: 'Монета иелерінің шешімдері',
@@ -123,7 +123,7 @@ const kk: typeof en = {
   good: 'Осы құрылғыда қайта саналды', bad: 'Санақ сәйкес емес', mineIn: 'Дауысыңыз есепке алынды', mineOut: 'Дауысыңыз есепке алынбады', skipped: (n) => `Жарамсыз дауыстар: ${n}`, tie: 'Тең', checking: 'Тексерілуде…',
   votes: (n) => `${n} дауыс`,
   questions: (n) => `${n} сұрақ`, until: (d) => `${d} дейін`, search: 'Іздеу',
-  checkingOf: (a, b) => `Тексерілуде: ${a} / ${b}`, allGood: (n) => `Барлық ${n} қорытынды дұрыс`,
+  checkingOf: (a, b) => `Тексерілуде: ${a} / ${b}`, allGood: (n) => `Барлық ${n} қорытынды дұрыс ашылған`,
   proofs: (a, b) => `Ашқан операторлар: ${a} / ${b}`, servers: (a, b) => `Серверлер келіседі: ${a} / ${b}`, signed: (names) => `Қол қойған: ${names}`, unsigned: 'Жарамды қолтаңба жоқ',
   limits: 'Бұл әр дауыстың есепке алынғанын дәлелдемейді.', offline: 'Сервер қолжетімсіз', retry: 'Қайталау',
   language: 'Тіл', save: 'Сақтау', moveTitle: 'Басқа құрылғыда ашу', moveText: 'Бұл сілтеме кімде болса, сол сіздің атыңыздан дауыс бере алады.', showLink: 'Сілтемені көрсету', restoreTitle: (name) => `${name} ретінде жалғастырасыз ба?`, restoreText: 'Бұл осы құрылғыдағы аккаунтты ауыстырады.', restore: 'Жалғастыру',

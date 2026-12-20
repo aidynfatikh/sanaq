@@ -1,4 +1,4 @@
-import { act, avatar, back, bars, language, percent, screen, split, stamp, t, timeLeft, wordsOf } from '../app'
+import { act, portrait, back, bars, language, percent, screen, split, stamp, t, timeLeft, wordsOf } from '../app'
 import { communitySides } from '../grant'
 import { tone, translated } from '../i18n'
 import { h, icon } from '../dom'
@@ -33,12 +33,12 @@ export function crowd(g: KnownGroup, p?: Poll, title?: Node) {
   const x = t(), mine = me(g.id)?.id ?? '', r = p && status(g, p) === 'done' ? resultOf(g, p) : undefined
   const people = (p ? p.voters : [...g.members.keys()]).map((i) => g.members.get(i)!)
   const pretend = people.every((m) => m.demo || m.id === mine) && people.some((m) => m.demo) // everyone else is a demo member: say it once
-  return h('section', { class: 'panel crowd' }, h('div', { class: 'top' }, title ?? h('b', {}, g.name), pretend && h('small', { class: 'pill' }, x.demo), p && h('span', { 'aria-label': x.voted(p.voted.length, people.length) }, `${p.voted.length}/${people.length}`)),
+  return h('section', { class: 'panel crowd' }, h('div', { class: 'top' }, title ?? h('b', {}, g.name), pretend && g.name !== x.demoGroup && h('small', { class: 'pill' }, x.demo), p && h('span', { 'aria-label': x.voted(p.voted.length, people.length) }, `${p.voted.length}/${people.length}`)),
     p && h('i', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: `width:${(p.voted.length / people.length) * 100}%` })),
     h('ul', {}, ...people.map((m) => {
       const voted = p?.voted.includes(m.id), lost = voted && r?.ok && !r.counted.has(m.id)
       return h('li', { class: lost ? 'lost' : voted ? 'in' : '', title: !p ? undefined : lost ? x.leftOut : r?.ok && voted ? x.counted : voted ? x.hasVoted : x.notVoted },
-        h('span', { class: 'face' }, avatar(m.id, m.name), voted && icon(lost ? 'bad' : 'ok')), h('b', {}, m.id === mine ? x.you : m.name), m.demo && !pretend && h('small', {}, x.demo))
+        h('span', { class: 'face' }, portrait(g, m), voted && icon(lost ? 'bad' : 'ok')), h('b', {}, m.id === mine ? x.you : m.name), m.demo && !pretend && h('small', {}, x.demo))
     }), ...Array.from({ length: Math.max(0, HOLDERS - people.length) }, () => h('li', { class: 'seat' }, h('span', { class: 'face' }, h('span', { class: 'avatar' }, '+'))))))
 }
 
@@ -69,7 +69,7 @@ export function pollBody(g: KnownGroup, p: Poll, redraw: () => void): HTMLElemen
 /** The three key holders, ticked off as each confirms. */
 const holders = (g: KnownGroup, p: Poll) => h('ul', { class: 'holders' }, ...p.holders.map((i) => {
   const m = g.members.get(i)!, done = p.turned.includes(i)
-  return h('li', { class: done ? 'done' : '' }, avatar(m.id, m.name), done && icon('ok'), h('small', {}, called(g, i)))
+  return h('li', { class: done ? 'done' : '' }, portrait(g, m), done && icon('ok'), h('small', {}, called(g, i)))
 }))
 
 /** The coin holders' answer to the same Zcash question. Shown only with your own result, so it can't sway anyone. */
