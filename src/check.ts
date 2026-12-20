@@ -20,6 +20,9 @@ export function watch(id: string, changed: () => void): Check {
   return checks.get(id)!
 }
 
+/** A check that has already started, without starting one. */
+export const known = (id: string) => checks.get(id)
+
 function runWorkers(vote: VoteData, ids: number[], onResult: (r: ProposalResult) => void): Promise<void> {
   const count = Math.min(ids.length, Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)))
   const jobs = Array.from({ length: count }, (_, w) => ids.filter((_, i) => i % count === w))

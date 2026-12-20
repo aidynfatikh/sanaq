@@ -9,8 +9,8 @@ export const GRANTS_Q3 = '2cba66eb16c7581a1692cb0b033785da0131059f645a0d2fb4dc2a
 /** The grants that the organisers' announcement lists as funded, as it reads since its correction on 30 Sep 2026. */
 export const ANNOUNCED: Record<string, number[]> = { [GRANTS_Q3]: [4, 14, 17, 22, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37] }
 /** Questions whose encrypted votes are collected in public/votes, with the notice that made them worth recounting. */
-export const RECOUNTS: Record<string, { question: number; news: string }> = {
-  [GRANTS_Q3]: { question: 14, news: 'https://forum.zcashcommunity.com/t/q3-coinholder-directed-retroactive-grants-program-results/57909/3' },
+export const RECOUNTS: Record<string, { questions: number[]; fixed: number; news: string }> = {
+  [GRANTS_Q3]: { questions: [14, 26, 2, 21, 37], fixed: 14, news: 'https://forum.zcashcommunity.com/t/q3-coinholder-directed-retroactive-grants-program-results/57909/3' },
 }
 
 export const FINISHED: Vote[] = [
@@ -54,5 +54,5 @@ export const PANELS: Record<string, [name: string, support: number, oppose: numb
   'Maintain ZCG’s existing funding and operations': [['ZCAP', 87, 45], ['Zcash Brasil', 12, 2], ['ZecHub', 20, 2], ['Zcash Engineering Caucus', 20, 18], ['Zcash Español', 13, 1]],
   'Reduce target block time to 20 seconds': [['ZCAP', 105, 17], ['Zcash Brasil', 16, 2], ['ZecHub', 16, 5], ['Zcash Engineering Caucus', 30, 7], ['Zcash Español', 13, 1]],
 }
-/** The coin holders' ZEC for and against winding down Zcash Community Grants, shown on the landing page. */
-export const WIND_DOWN = { vote: '290ce255ee4c4d63457a55b3e72e07c579e44b6e578438a01c3eaad5c158991e', title: '[ZIP] Wind Down Zcash Community Grants', support: 2123265, oppose: 68347 }
+/** The coin holders' ZEC for and against winding down Zcash Community Grants, shown next to what communities said. */
+export const WIND_DOWN = { vote: '290ce255ee4c4d63457a55b3e72e07c579e44b6e578438a01c3eaad5c158991e', question: 1, title: '[ZIP] Wind Down Zcash Community Grants', support: 2123265, oppose: 68347 }

@@ -48,8 +48,9 @@ const addMember = (db: D1Database, group: string, m: Member) =>
   db.prepare('INSERT OR IGNORE INTO members (grp, id, name, key, proof, demo, sig) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(group, m.id, m.name, m.key, m.proof, m.demo ? 1 : 0, m.sig)
 
 const now = () => Math.floor(Date.now() / 1000)
-interface PollRow { id: string; grp: string; def: string; creator: string; ends: number; closed: number; close_sig: string | null }
-const isClosed = (p: PollRow) => !!p.closed || p.ends <= now()
+interface PollRow { id: string; grp: string; def: string; creator: string; ends: number; closed: number }
+/** Over once the deadline has passed or every voter has voted. (`closed` is only set on polls from before 20 Dec 2026, 17:00.) */
+const isClosed = (p: PollRow, def: PollDef, votes: number) => !!p.closed || p.ends <= now() || (!!def.voters && votes >= def.voters.length)
 
 async function groups(req: Request, db: D1Database, id?: string, action?: string): Promise<unknown> {
   if (!id) {
@@ -75,7 +76,10 @@ async function groups(req: Request, db: D1Database, id?: string, action?: string
     return {
       ...group,
       members: (members.results as (Omit<Member, 'demo'> & { demo: number })[]).map((m) => ({ ...m, demo: !!m.demo })),
-      polls: (polls.results as unknown as PollRow[]).map((p) => ({ ...JSON.parse(p.def), closed: isClosed(p), ...(p.close_sig && { closeSig: p.close_sig }), voted: of(voted, p.id), turned: of(turned, p.id) })),
+      polls: (polls.results as unknown as PollRow[]).map((p) => {
+        const def: PollDef = JSON.parse(p.def), votes = of(voted, p.id)
+        return { ...def, closed: isClosed(p, def, votes.length), voted: votes, turned: of(turned, p.id) }
+      }),
     }
   }
 
@@ -106,9 +110,13 @@ async function groups(req: Request, db: D1Database, id?: string, action?: string
     await signed(p.creator, toSign.poll(p.id), p.sig)
     const people = new Map((await db.prepare('SELECT id, key FROM members WHERE grp = ?').bind(id).all<{ id: string; key: string }>()).results.map((m) => [m.id, m.key]))
     need(people.has(p.creator) && p.holders.every((h, i) => people.get(h) === p.keys[i]) && p.voters!.every((v) => people.has(v)), 403, 'not a member')
-    const count = await db.prepare('SELECT COUNT(*) AS n FROM polls WHERE grp = ?').bind(id).first<{ n: number }>()
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM polls WHERE grp = ? AND ends > ?').bind(id, now()).first<{ n: number }>()
     need(count!.n < MAX_POLLS, 409, 'full')
-    await db.prepare('INSERT OR IGNORE INTO polls (id, grp, def, creator, ends) VALUES (?, ?, ?, ?, ?)').bind(p.id, id, JSON.stringify(p), p.creator, p.ends).run()
+    // A community asks each Zcash question once. Checked in the insert itself, so two first votes at the same moment can't both start one.
+    const done = await db.prepare(`INSERT OR IGNORE INTO polls (id, grp, def, creator, ends) SELECT ?1, ?2, ?3, ?4, ?5 WHERE ?6 IS NULL OR NOT EXISTS
+      (SELECT 1 FROM polls WHERE grp = ?2 AND id <> ?1 AND json_extract(def, '$.about.vote') = ?6 AND json_extract(def, '$.about.question') = ?7)`)
+      .bind(p.id, id, JSON.stringify(p), p.creator, p.ends, p.about?.vote ?? null, p.about?.question ?? null).run()
+    need(done.meta.changes > 0 || await db.prepare('SELECT 1 FROM polls WHERE id = ?').bind(p.id).first(), 409, 'already asked')
     return { ok: true }
   }
   throw new Problem(404, 'not found')
@@ -117,7 +125,8 @@ async function groups(req: Request, db: D1Database, id?: string, action?: string
 async function polls(req: Request, db: D1Database, id = '', action?: string): Promise<unknown> {
   const poll = await db.prepare('SELECT * FROM polls WHERE id = ?').bind(str(id, ID)).first<PollRow>()
   need(poll, 404, 'not found')
-  const def: PollDef = JSON.parse(poll.def), closed = isClosed(poll)
+  const def: PollDef = JSON.parse(poll.def)
+  const closed = isClosed(poll, def, (await db.prepare('SELECT COUNT(*) AS n FROM ballots WHERE poll = ?').bind(id).first<{ n: number }>())!.n)
 
   if (!action) {
     need(req.method === 'GET', 405)
@@ -131,12 +140,6 @@ async function polls(req: Request, db: D1Database, id = '', action?: string): Pr
 
   need(req.method === 'POST', 405)
   const b = await body(req)
-  if (action === 'close') {
-    const sig = str(b.sig, B64)
-    await signed(poll.creator, toSign.close(id), sig)
-    await db.prepare('UPDATE polls SET closed = 1, close_sig = ? WHERE id = ?').bind(sig, id).run()
-    return { ok: true }
-  }
   const who = str(b.member, MEMBER), sig = str(b.sig, B64), n = def.options.length
   if (action === 'ballots') {
     const ballot: Ballot = {

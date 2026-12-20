@@ -18,17 +18,25 @@ export function sides(p: Proposal) {
   }
   const sum = [...all.values()].reduce((a, b) => a + b, 0)
   const [label, total] = [...all].sort((a, b) => b[1] - a[1])[0]
-  return { label, total, sum, share: sum ? total / sum : 0, accept: all.get('Accept') }
+  const voted = p.options.reduce((n, o) => n + (o.total_value ?? 0), 0), tie = [...all.values()].filter((n) => n === total).length > 1
+  return { label, total, sum, voted, tie, share: sum ? total / sum : 0, accept: all.get('Accept') }
 }
 
 export const QUORUM_ZEC = 420_000
 /**
- * The organisers' rule for coinholder grants (ZIP 1016): enough ZEC voted, and more than half of it in favour.
- * Abstentions are left out of both, which is the stricter reading of "voted". Undefined for other questions.
+ * The organisers' rule for coinholder grants: at least 420,000 ZEC voted, abstentions included, and "Accept" got more
+ * than both kinds of "Reject" together. ZIP 1016, as explained in https://forum.zcashcommunity.com/t/57909/15 and /19.
+ * Undefined for other questions.
  */
 export function funded(p: Proposal): boolean | undefined {
-  const { accept, sum } = sides(p)
-  return parseGrant(p.title).usd && accept !== undefined ? sum >= QUORUM_ZEC * UNITS_PER_ZEC && accept * 2 > sum : undefined
+  const { accept, sum, voted } = sides(p)
+  return parseGrant(p.title).usd && accept !== undefined ? voted >= QUORUM_ZEC * UNITS_PER_ZEC && accept * 2 > sum : undefined
+}
+
+/** A community's result on a Zcash question, worked out exactly like the coin holders'. `options` are in English. */
+export function communitySides(options: string[], totals: number[]) {
+  const all = sides({ id: 0, title: '', options: options.map((label, index) => ({ index, label, total_value: totals[index] })) })
+  return { ...all, shares: options.map((o, i) => (/^abstain/i.test(o) ? undefined : all.sum ? totals[i] / all.sum : 0)), leads: options.map((o) => o === all.label || (all.label === 'Reject' && /^reject\b/i.test(o))) }
 }
 
 /** What a grant is for, and where to read more. Only links to the two sites the organisers use are kept. */

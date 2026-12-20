@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { about, funded, parseGrant, type Proposal } from '../src/grant'
+import { about, communitySides, funded, parseGrant, type Proposal } from '../src/grant'
 import { ANNOUNCED, GRANTS_Q3 } from '../src/known'
 import grants from './fixtures/grants-q3.json'
 
@@ -20,10 +20,16 @@ describe('grants', () => {
     const first = announced.filter((id) => id !== connaugh.id)
     expect(all.filter((p) => funded(p) !== first.includes(p.id)).map((p) => p.title)).toEqual([connaugh.title])
   })
-  it('needs enough ZEC, and more than half in favour', () => {
+  it('counts abstentions towards the minimum but not the majority: needs enough ZEC, and more than half in favour', () => {
     const grant = (accept: number, reject: number, abstain = 0): Proposal => ({ id: 1, title: 'A — $5 USD', options: [{ label: 'Accept', total_value: accept * 8 }, { index: 1, label: 'Reject', total_value: reject * 8 }, { index: 2, label: 'Abstain', total_value: abstain * 8 }] })
-    expect([grant(210_001, 209_999), grant(210_000, 210_000), grant(419_999, 0, 1e6), grant(300_000, 200_000, 1e6)].map(funded)).toEqual([true, false, false, true])
+    expect([grant(210_001, 209_999), grant(210_000, 210_000), grant(419_999, 0), grant(300_000, 0, 120_000), grant(300_000, 200_000, 1e6), grant(200_000, 300_000, 1e6)].map(funded)).toEqual([true, false, false, true, true, false])
     expect(funded({ ...grant(1e6, 0), title: 'Faster blocks?' })).toBeUndefined()
+  })
+  it('works out a community’s result like the coin holders’', () => {
+    const r = communitySides(['Accept', 'Reject', 'Reject, would fund less', 'Abstain'], [3, 2, 2, 5])
+    expect([r.label, r.share, r.tie, r.leads]).toEqual(['Reject', 4 / 7, false, [false, true, true, false]])
+    expect(r.shares).toEqual([3 / 7, 2 / 7, 2 / 7, undefined])
+    expect(communitySides(['Support', 'Oppose', 'Abstain'], [2, 2, 1]).tie).toBe(true)
   })
   it('keeps only links to the organisers’ sites', () => {
     expect(about({ description: 'Text.\n\n- Category: X\n- GitHub: [Issue 1](https://github.com/a/b/issues/1)', forum_url: 'https://evil.example/t/1' }))

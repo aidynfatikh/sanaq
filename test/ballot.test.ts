@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addUp, ballotOk, ballotSet, count, identity, isOver, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, tryToOpen, turnKey } from '../src/ballot'
-import { toSign, type PollData } from '../src/records'
+import { pollId, toSign, type PollData } from '../src/records'
 import { decodePoint, encodePoint, fromB64, G, toB64 } from '../src/verify'
 
 const group = newId()
@@ -63,7 +63,7 @@ describe('group votes', () => {
   })
   it.each([[[0]], [[0, 1]]])('refuses to open %j: too few votes to hide in', (choices) => {
     const s = setup(choices)
-    expect(() => turnKey(s.people[0], s.poll, s.ballots, s.members)).toThrow('few')
+    expect(() => turnKey(s.people[0], { ...s.poll, ends: 1 }, s.ballots, s.members)).toThrow('few')
   })
   it('counts only the members the vote started with', () => {
     const s = setup([0, 1, 2]), late = identity(newSeed(), group)
@@ -83,9 +83,20 @@ describe('group votes', () => {
     expect(ballotSet([...ballots].reverse())).toBe(ballotSet(ballots))
     expect(ballotSet(ballots.slice(1))).not.toBe(ballotSet(ballots))
   })
-  it('believes an early close only with the creator’s signature', () => {
-    const { people, poll } = setup([0]), by = (i: number) => ({ ...poll, closeSig: people[i].sign(toSign.close(poll.id)) })
-    expect([isOver(poll, 1e9), isOver(by(1), 1e9), isOver(by(0), 1e9), isOver(poll, 2e9)]).toEqual([false, false, true, true])
+  it('is over only at the deadline or once everyone has voted, whoever asks', () => {
+    const { poll } = setup([0, 1, 2, 0]), all = poll.voters!
+    expect([isOver(poll, [], 1e9), isOver(poll, all.slice(1), 1e9), isOver(poll, all, 1e9), isOver(poll, [], 2e9)]).toEqual([false, false, true, true])
+  })
+  it('won’t open a result while a voter is missing before the deadline', () => {
+    const s = setup([0, 1, 2, 0])
+    expect(() => turnKey(s.people[0], s.poll, s.ballots.slice(0, 3), s.members)).toThrow('early')
+    expect(turnKey(s.people[0], { ...s.poll, ends: 1 }, s.ballots.slice(0, 3), s.members).parts).toHaveLength(3)
+  })
+  it('notices any change to a poll after it was signed', () => {
+    const { people, members, poll } = setup([0, 1, 2]), evil = makeMember(identity(newSeed(), group), group, 'E', false)
+    const changes = [{ question: 'Who?' }, { options: [...poll.options].reverse() }, { keys: poll.keys.map(() => evil.key) }, { voters: poll.voters!.slice(1) }, { ends: 1 }, { about: { vote: 'a', question: 1 } }, { creator: people[1].id }]
+    for (const c of changes) expect(pollId({ ...poll, ...c })).not.toBe(poll.id)
+    expect(pollOk({ ...poll, options: [...poll.options].reverse() }, members)).toBe(false)
   })
   it('lets a voter find their exact ballot in the count', () => {
     const s = setup([0, 1, 2]), r = count(s.poll, s.data(), s.members)

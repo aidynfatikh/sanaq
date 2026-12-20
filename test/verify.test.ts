@@ -49,6 +49,11 @@ describe('cheating is caught', () => {
     ;[a.total_value, b.total_value] = [b.total_value, a.total_value]
     expect(checkProposal(d, 1).ok).toBe(false)
   })
+  it('a second, unchecked total for the same option', () => {
+    const d = load(pq)
+    d.summary.proposals[0].options.unshift({ index: 1, label: 'Oppose', total_value: 99_999_999 })
+    expect(checkProposal(d, 1).ok).toBe(false)
+  })
   it('votes claimed for an option nobody picked', () => {
     const d = load(grants)
     d.summary.proposals[2].options[2].total_value = 8

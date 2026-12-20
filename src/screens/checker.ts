@@ -1,27 +1,33 @@
 // Zcash's own coinholder votes: the running ones to read and discuss, the finished ones checked on this device.
 import { listNewVotes } from '../api'
-import { back, bars, date, language, num, percent, qr, render, screen, split, stamp, t, usd } from '../app'
-import { forget, verdict, watch, type Check } from '../check'
+import { back, bars, date, language, num, percent, qr, render, screen, split, stamp, t, usd, wordsOf } from '../app'
+import { forget, known, verdict, watch, type Check } from '../check'
 import { h, icon } from '../dom'
 import { about, funded, parseGrant, sides, UNITS_PER_ZEC, type Proposal } from '../grant'
 import { chainText, tone } from '../i18n'
 import { ANNOUNCED, FINISHED, PANELS, PANELS_SOURCE, RECOUNTS, WIND_DOWN, type OpenVote, type Vote } from '../known'
+import type { Poll } from '../records'
 import { recount, type Recount } from '../recount'
+import { askedIn, resultOf, status, type KnownGroup } from '../store'
 
 let finished: Vote[] = FINISHED
 let open: OpenVote[] = []
-let listed = false
+let listed = false, unreachable = false
 const name = (text: string) => chainText(text, language())
 
-listNewVotes().then((found) => {
-  finished = [...FINISHED, ...found.finished].sort((a, b) => b.end - a.end)
-  open = found.open.sort((a, b) => a.title.localeCompare(b.title))
-}).catch(() => { /* the built-in list still works; checking shows its own error */ }).finally(() => {
-  listed = true
-  const strip = document.querySelector('.ticker')
-  if (strip) return strip.replaceWith(ticker()) // the page around it may be a form being typed in
-  if (/^#?(zcash|polls|check\/.*|vote\/.*|g\/\w+(\/\w{32})?)?$/.test(location.hash) && !document.querySelector('main .steady')) render()
-})
+function loadVotes() {
+  listed = unreachable = false
+  listNewVotes().then((found) => {
+    finished = [...FINISHED, ...found.finished].sort((a, b) => b.end - a.end)
+    open = found.open.sort((a, b) => a.title.localeCompare(b.title))
+  }).catch(() => { unreachable = true /* the built-in list still works; checking shows its own error */ }).finally(() => {
+    listed = true
+    const strip = document.querySelector('.ticker')
+    if (strip) return strip.replaceWith(ticker()) // the page around it may be a form being typed in
+    if (/^#?(zcash|polls|check\/.*|vote\/.*|g\/\w+(\/\w{32})?)?$/.test(location.hash) && !document.querySelector('main .steady')) render()
+  })
+}
+loadVotes()
 
 /** The questions being voted on now, gliding by. */
 export function ticker() {
@@ -36,11 +42,11 @@ const running = () => open.map((v) => row(v, t().until(date(v.end))))
 const past = () => finished.map((v) => row(v, date(v.end)))
 
 /** The coin holders' votes, running and finished, as sections of the polls page. */
-export function zcash(): [Node | false, Node] {
+export function zcash(latest = Infinity): [Node | false, Node] {
   const x = t()
   return [
     open.length > 0 && h('section', { class: 'panel list now' }, h('h2', {}, x.holdersNow), h('ul', {}, ...running())),
-    h('section', { class: 'panel list' }, h('h2', {}, x.holdersPast), h('ul', {}, ...past())),
+    h('section', { class: 'panel list' }, h('h2', {}, x.holdersPast), h('ul', {}, ...past().slice(0, latest))),
   ]
 }
 
@@ -48,17 +54,32 @@ export type Question = OpenVote['questions'][number]
 /** Every question coin holders are voting on now, biggest grants first. */
 export const runningQuestions = () => open.flatMap((v) => v.questions.map((q) => ({ vote: v.id, end: v.end, q }))).sort((a, b) => bySize(a.q, b.q))
 export const isListed = () => listed
+/** What to show in place of a question that isn't there: still loading, no connection, or no such question. */
+export function nothing(vote = ''): HTMLElement {
+  const x = t(), failed = unreachable || known(vote)?.state === 'error'
+  return h('div', { class: 'panel card' }, h('h1', {}, failed ? x.offline : !listed || known(vote)?.state === 'checking' ? x.loading : vote ? x.missing : x.allDone),
+    failed ? h('button', { type: 'button', class: 'button gold', onclick: () => { forget(vote); loadVotes(); render() } }, x.retry) : listed && h('a', { class: 'button gold', href: '#polls' }, x.seePolls))
+}
 /** One question of a running or finished vote. Undefined while it loads, or if there is none. */
 export function findQuestion(vote: string, id: number, changed: () => void): { vote: string; end: number; q: Question } | undefined {
   const now = runningQuestions().find((r) => r.vote === vote && r.q.id === id), was = finished.find((v) => v.id === vote)
   if (now || !was) return now
-  const check = watch(vote, () => { if (check.data) changed() }), q = check.data?.summary.proposals.find((p) => p.id === id)
+  let told = false
+  const check = known(vote)?.data ? known(vote)! : watch(vote, () => { if (check.data && !told) { told = true; changed() } }), q = check.data?.summary.proposals.find((p) => p.id === id)
   return q && { vote, end: was.end, q }
 }
 /** A question in the reader's language: its short title, and its answers. */
 export function wording(q: Question) {
   const grant = parseGrant(q.title)
   return { title: grant.usd ? grant.name : name(q.title), usd: grant.usd, ask: (grant.usd ? t().fund(grant.name, usd(grant.usd)) : name(q.title)).slice(0, 140), options: q.options.map((o) => name(o.label)) }
+}
+const plain = (text: string) => text.replace(/[\s,]/g, '')
+/** The Zcash question a poll is about, if the poll really asks it: anyone can claim a link, so the words must match too. */
+export function realQuestion(p: Poll, changed: () => void) {
+  const found = p.about && findQuestion(p.about.vote, p.about.question, changed)
+  if (!found) return undefined
+  const real = wording(found.q), here = wordsOf(p)
+  return plain(real.ask) === plain(here.question) && plain(real.options.join()) === plain(here.options.join()) ? found : undefined
 }
 export const canAsk = (q: Question) => { const { options } = wording(q); return options.length >= 2 && options.length <= 5 && options.every((o) => o.length <= 60) }
 
@@ -91,10 +112,10 @@ export function details(vote: string, p: Question, voting = true) {
 
 function question(vote: string, p: Proposal) {
   const { label, share, sum } = sides(p), grant = parseGrant(p.title), pays = funded(p), x = t()
-  const title = grant.usd ? grant.name : name(p.title), recounted = RECOUNTS[vote]?.question === p.id
+  const title = grant.usd ? grant.name : name(p.title), recounted = RECOUNTS[vote]?.questions.includes(p.id)
   return h('details', { 'data-q': p.id, 'data-find': `${title} ${p.title}`.toLowerCase() },
-    h('summary', { class: 'row' }, h('span', { class: 'what' }, h('b', {}, title), grant.usd > 0 && h('small', {}, [usd(grant.usd), pays !== undefined && (pays ? x.funded : x.notFunded)].filter(Boolean).join(' · '))),
-      h('span', { class: 'won' }, h('b', { class: `pill t-${tone(label, 4)}` }, name(label)), h('span', {}, percent(share))), h('span', { class: 'mark' })),
+    h('summary', { class: 'row' }, h('span', { class: 'what' }, h('b', {}, title), grant.usd > 0 && h('small', {}, [usd(grant.usd), pays !== undefined && (pays ? x.funded : x.notFunded), recounted && x.recountable].filter(Boolean).join(' · '))),
+      h('span', { class: 'won' }, h('b', { class: `pill t-${tone(label, 4)}` }, name(label)), h('span', {}, percent(share))), h('span', { class: 'mark' }), icon('down')),
     h('div', { class: 'more' },
       bars(p.options.map((o) => ({ label: name(o.label), amount: `${num((o.total_value ?? 0) / UNITS_PER_ZEC)} ZEC`, share: /^abstain/i.test(o.label) ? undefined : sum ? (o.total_value ?? 0) / sum : 0, lead: o.label === label || (label === 'Reject' && /^reject\b/i.test(o.label)) }))),
       PANELS[p.title] && panels(p),
@@ -103,15 +124,17 @@ function question(vote: string, p: Proposal) {
 }
 
 /** How each side leans, abstentions left out. Coin holders weigh by ZEC; a community counts one vote per member. */
-export const leaning = (list: { name: string; support: number; oppose: number; you?: boolean }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
+export const leaning = (list: { name: string; support: number; oppose: number; open?: string }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
   const share = s.support / (s.support + s.oppose)
-  return h('li', { class: s.you ? 'you' : '' }, h('span', {}, s.name), h('i', { 'aria-hidden': 'true' }, !s.you && h('i', { style: `width:${share * 100}%` })), h('b', {}, s.you ? '?' : percent(share)))
+  return h('li', { class: s.open ? 'you' : '' }, h('span', {}, s.name), s.open ? h('a', { href: s.open }, t().stVote) : h('i', { 'aria-hidden': 'true' }, h('i', { style: `width:${share * 100}%` })), h('b', {}, s.open ? '?' : percent(share)))
 }))
-/** A real question where coin holders and communities disagreed. */
-export function twoSides() {
-  const x = t(), some = PANELS[WIND_DOWN.title].filter(([name]) => ['ZCAP', 'Zcash Brasil', 'ZecHub'].includes(name))
-  return h('section', { class: 'panel' }, h('h2', { class: 'name' }, name(WIND_DOWN.title)),
-    leaning([{ name: x.coinHolders, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...some.map(([name, support, oppose]) => ({ name, support, oppose })), { name: x.yourCommunity, support: 0, oppose: 0, you: true }]),
+/** A real question where coin holders and communities disagreed. The last row is your community's own result, or a way to get one. */
+export function twoSides(g?: KnownGroup) {
+  const x = t(), key = `${WIND_DOWN.vote}/${WIND_DOWN.question}`, poll = askedIn(g, WIND_DOWN), r = g && poll && status(g, poll) === 'done' && realQuestion(poll, () => {}) ? resultOf(g, poll) : undefined
+  const [support, oppose] = r?.ok ? r.totals : [0, 0], own = support + oppose > 0
+  const some = PANELS[WIND_DOWN.title].filter(([name]) => ['ZCAP', 'Zcash Brasil', 'ZecHub'].includes(name))
+  return h('section', { class: 'panel' }, h('div', {}, h('h2', {}, x.whoSupports), h('b', { class: 'name' }, name(WIND_DOWN.title))),
+    leaning([{ name: x.coinHolders, support: WIND_DOWN.support, oppose: WIND_DOWN.oppose }, ...some.map(([name, support, oppose]) => ({ name, support, oppose })), own ? { name: g!.name, support, oppose } : { name: x.yourCommunity, support, oppose, open: `#vote/${key}` }]),
     h('p', { class: 'fine' }, x.landSource, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))
 }
 function panels(p: Proposal) {
@@ -126,8 +149,8 @@ function panels(p: Proposal) {
 const recounts = new Map<string, Recount>()
 function recounting(vote: string, id: number) {
   const x = t(), key = `${vote}-${id}`, box = h('div', { class: 'notice recount', role: 'status' })
-  const news = h('p', {}, x.recountWhy, ' ', h('a', { class: 'link', href: RECOUNTS[vote].news, target: '_blank', rel: 'noopener noreferrer' }, x.readMore, ' ↗'))
-  const show = (r: Recount) => box.replaceChildren(h('div', { class: 'stamps' },
+  const news = RECOUNTS[vote].fixed === id ? [h('p', {}, x.recountWhy, ' ', h('a', { class: 'link', href: RECOUNTS[vote].news, target: '_blank', rel: 'noopener noreferrer' }, x.readMore, ' ↗'))] : []
+  const show = (r: Recount) => box.replaceChildren(...news, h('div', { class: 'stamps' },
     stamp(r.ok, r.ok ? x.recounted(num(r.votes)) : x.recountBad),
     r.found > 0 || r.sampled === 0 ? stamp(r.found === r.sampled, x.sampled(r.found, r.sampled)) : h('p', { class: 'soft' }, x.notSampled)),
     h('p', { class: 'fine' }, x.recountLimits))
@@ -145,11 +168,11 @@ function recounting(vote: string, id: number) {
       show(r)
     } catch (e) {
       console.error(e)
-      box.replaceChildren(news, h('p', { class: 'problem', role: 'alert' }, x.offline), button)
+      box.replaceChildren(...news, h('p', { class: 'problem', role: 'alert' }, x.offline), button)
     }
   } }, x.recount)
   if (recounts.has(key)) show(recounts.get(key)!)
-  else box.append(news, button)
+  else box.append(...news, button)
   return box
 }
 
@@ -157,6 +180,9 @@ function recounting(vote: string, id: number) {
 const onPhone = () => h('section', { class: 'panel phone' }, h('div', { class: 'qrbox' }, qr(location.href)), h('b', {}, t().onPhone))
 /** A vote's name, size and date at the top of the side column. */
 const heading = (v: Vote, ...more: (Node | false | undefined)[]) => h('section', { class: 'panel' }, h('div', {}, h('h1', {}, name(v.title)), h('p', { class: 'soft' }, [t().questions(v.count), v.end * 1000 > Date.now() ? t().until(date(v.end)) : date(v.end)].join(' · '))), ...more)
+
+/** Grey rows in the place of a list that is still loading. */
+const waiting = (rows: number) => h('div', { class: 'rows waiting', 'aria-hidden': 'true' }, ...Array.from({ length: rows }, (_, i) => h('div', { class: 'row' }, h('i', { style: `width:${[46, 62, 38, 54][i % 4]}%` }), h('i', { style: 'width:72px' }))))
 
 /** Grants by amount, and a search box when there are many. */
 function listing(questions: HTMLElement[]) {
@@ -187,7 +213,7 @@ export function checker(id: string) {
   const x = t(), vote = finished.find((v) => v.id === id), up = back('#polls', x.polls)
   if (!vote) {
     const running = open.find((v) => v.id === id)
-    return running ? openVote(running) : screen(up, h('div', { class: 'empty' }, h('p', {}, listed ? x.missing : x.loading)))
+    return running ? openVote(running) : screen(up, nothing(id))
   }
   let drawn = false
   const check: Check = watch(id, () => {
@@ -201,7 +227,7 @@ export function checker(id: string) {
   const rows = [...check.data?.summary.proposals ?? []].sort(bySize).map((p) => question(id, p))
   queueMicrotask(() => settle(id, check))
   const grants = check.data?.summary.proposals.some((p) => funded(p) !== undefined)
-  return screen(up, split(listing(rows), [heading(vote, h('div', { class: 'checks', role: 'status' }), h('p', { class: 'fine' }, grants && `${x.rule} `, x.limits)), onPhone()], 'first'))
+  return screen(up, split(check.data ? listing(rows) : [waiting(Math.min(vote.count, 10))], [heading(vote, h('div', { class: 'checks', role: 'status' }), h('p', { class: 'fine' }, grants && `${x.rule} `, x.limits)), onPhone()], 'first'))
 }
 
 const opened = (id: number) => document.querySelector<HTMLDetailsElement>(`details[data-q="${id}"]`)
@@ -215,7 +241,7 @@ function settle(id: string, check: Check) {
     if (mark && !mark.hasChildNodes()) mark.append(icon(r.ok ? 'ok' : 'bad'))
   }
   if (check.state === 'checking') {
-    panel.replaceChildren(h('p', {}, total ? x.checkingOf(check.results.size, total) : x.loading), h('progress', { max: total || 1, value: check.results.size }))
+    panel.replaceChildren(h('p', {}, total ? x.checkingOf(check.results.size, total) : x.loading), h('progress', { max: total || 1, value: check.results.size }), ...[70, 82, 64, 58].map((w) => h('i', { class: 'line', style: `width:${w}%`, 'aria-hidden': 'true' })))
     return
   }
   const { ok, proofsOk, signed, operators, turned } = verdict(check), { same, answered } = check.servers!
@@ -231,10 +257,12 @@ function settle(id: string, check: Check) {
     stamp(answered > 0 && same === answered, x.servers(same, answered)),
     stamp(signed, signed ? x.signed(check.signers.join(', ')) : x.unsigned)),
     ...pick ? [h('button', { type: 'button', class: 'button gold wide', onclick: () => {
-      const el = opened(pick.question)
+      const el = opened(pick.fixed)
       if (!el) return
       el.hidden = false
       el.open = true
+      el.querySelector<HTMLElement>('.recount > .gold')?.click()
+      el.querySelector('summary')?.focus({ preventScroll: true })
       el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
     } }, x.recountOne, ' ↓')] : [])
 }

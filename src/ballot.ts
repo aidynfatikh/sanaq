@@ -85,9 +85,11 @@ export function pollOk(p: PollDef, members: Map<string, Member>): boolean {
     && (!p.voters || (new Set(p.voters).size === p.voters.length && p.voters.every((v) => members.has(v))))
 }
 
-/** Whether a vote is really over: its time is up, or the person who started it signed that it is closed. */
-export const isOver = (p: PollDef & { closeSig?: string }, now = Date.now() / 1000) =>
-  p.ends <= now || (!!p.closeSig && signatureOk(p.creator, toSign.close(p.id), p.closeSig))
+/** Whether a vote is really over: its time is up, or every voter has voted. Nobody can end it sooner, not even whoever started it. */
+export const isOver = (p: PollDef, voted: Iterable<string>, now = Date.now() / 1000) => {
+  const here = new Set(voted)
+  return p.ends <= now || (!!p.voters && p.voters.every((v) => here.has(v)))
+}
 
 /** Votes are locked to the three holders' keys added together, which no one holds alone. */
 const jointKey = (p: PollDef) => p.keys.reduce<Point>((sum, k) => sum.add(decodePoint(fromB64(k))), Pallas.ZERO)
@@ -156,11 +158,13 @@ export const ballotSet = (ballots: Ballot[]) => toHex(blake2b(utf8(JSON.stringif
 
 /**
  * One holder's turn of the key: their part of opening each total, with a proof that it is honest.
- * Opening a few hand-picked votes would reveal them, so every member in `expected` must have a signed vote here.
+ * Opening a few hand-picked votes would reveal them, so every member in `expected` must have a signed vote here,
+ * and before the deadline so must every voter.
  */
 export function turnKey(me: Identity, p: PollDef, ballots: Ballot[], members: Map<string, Member>, expected: Iterable<string> = []): Part {
   const here = new Set(ballots.filter((b) => signatureOk(b.member, toSign.ballot(p.id, b), b.sig)).map((b) => b.member))
   if ([...expected].some((m) => !here.has(m))) throw new Refused('missing')
+  if (!isOver(p, here)) throw new Refused('early')
   const { valid, totals } = addUp(p, ballots, members)
   if (valid.length < MIN_VOTES) throw new Refused('few')
   const K = mul(G, me.key)

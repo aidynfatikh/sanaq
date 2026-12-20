@@ -1,6 +1,6 @@
 import '@fontsource-variable/onest/wght.css'
 import './style.css'
-import { back, navigation, onRender, render, screen, t } from './app'
+import { back, focusTitle, navigation, onRender, render, screen, t } from './app'
 import { h } from './dom'
 import { landing, restore, settings, start } from './screens/account'
 import { checker } from './screens/checker'
@@ -8,7 +8,7 @@ import { group, groupList, newPoll } from './screens/group'
 import { poll } from './screens/poll'
 import { main } from './screens/vote'
 import { polls } from './screens/votes'
-import { closeFull, demoStep, me, myGroups, onChange, profile, currentGroup, sync } from './store'
+import { demoStep, myGroups, onChange, profile, currentGroup, sync } from './store'
 
 const ID = /^[0-9a-f]{32}$/
 
@@ -22,7 +22,7 @@ function view(): Node[] {
   if (page === 'polls' || page === 'zcash') return polls()
   if (page === 'vote') return profile() ? main(id, Number(extra)) : start()
   if (page === 'check') return checker(id)
-  return page ? screen(back('#', t().home), h('div', { class: 'empty' }, h('p', {}, t().badLink))) : profile() ? main() : landing()
+  return page ? screen(back('#', t().home), h('div', { class: 'empty' }, h('p', {}, t().badLink), h('a', { class: 'button gold', href: '#' }, t().home))) : profile() ? main() : landing()
 }
 
 const app = document.getElementById('app')!
@@ -62,6 +62,7 @@ render()
 window.addEventListener('hashchange', () => {
   render()
   scrollTo(0, 0)
+  focusTitle()
   const id = current()
   if (id) sync(id)
 })
@@ -72,7 +73,7 @@ for (const e of ['pointerdown', 'keydown', 'hashchange', 'visibilitychange']) ad
 async function tick() {
   if (!document.hidden) {
     const id = current()
-    if (id) { await sync(id); if (me(id)) { await demoStep(id); await closeFull(id) } }
+    if (id) { await sync(id); await demoStep(id) }
     if (beat++ % 12 === 0) for (const g of myGroups()) if (g.id !== id) await sync(g.id)
   }
   setTimeout(tick, Date.now() - active < 180_000 ? 1600 : 8000)

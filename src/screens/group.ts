@@ -11,8 +11,9 @@ export const DEMO_NAMES = ['Aigerim', 'Timur', 'Dana', 'Marat', 'Saule']
 const inviteLink = (g: KnownGroup) => `${location.origin}${location.pathname}#g/${g.id}`
 export const inviting = (g: KnownGroup) => [h('div', { class: 'qrbox' }, qr(inviteLink(g))), copyButton(inviteLink(g), 'button gold wide')]
 
-export const invitePanel = (g: KnownGroup) => h('section', { class: 'panel invite' }, ...inviting(g),
-  h('button', { type: 'button', class: 'button quiet wide', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, t().addDemo))
+const demoButton = (g: KnownGroup, then = () => {}) => h('button', { type: 'button', class: 'button quiet wide', onclick: (e: Event) => act(e, async () => { await addDemos(g.id, DEMO_NAMES); then() }) }, t().addDemo)
+export const invitePanel = (g: KnownGroup) => h('section', { class: 'panel invite' }, ...inviting(g), demoButton(g))
+export const inviteDialog = (g: KnownGroup) => { const d = openDialog(t().invite, ...inviting(g), demoButton(g, () => d.close())) }
 
 /** Every group. Phones only: the sidebar already lists them on wide screens. */
 export function groupList() {
@@ -38,9 +39,15 @@ export function group(id: string) {
   const people = [...g.members.values()], ready = people.length >= HOLDERS
   const invite = () => openDialog(x.invite, ...inviting(g))
   let sure = false
-  const demos = !runsDemos(g.id) && h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES.filter((n) => !people.some((m) => m.name.toLowerCase() === n.toLowerCase())))) }, x.addDemo)
+  const ask = (e: Event) => {
+    const b = e.currentTarget as HTMLElement
+    sure = true
+    b.textContent = g.polls.some((p) => status(g, p) === 'key' || (!p.closed && p.holders.includes(mine.id))) ? x.leaveKey : x.leaveSure
+    setTimeout(() => { sure = false; b.textContent = x.leave }, 5000)
+  }
+  const demos = !runsDemos(g.id) && h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => addDemos(g.id, DEMO_NAMES)) }, x.addDemo)
   const leave = h('button', { type: 'button', class: 'text danger', onclick: (e: Event) => {
-    if (!sure) { sure = true; (e.currentTarget as HTMLElement).textContent = g.polls.some((p) => status(g, p) === 'key' || (!p.closed && p.holders.includes(mine.id))) ? x.leaveKey : x.leaveSure; return }
+    if (!sure) return ask(e)
     leaveGroup(id)
     location.hash = '#'
   } }, x.leave)
@@ -49,8 +56,7 @@ export function group(id: string) {
       ready && h('button', { type: 'button', class: 'button quiet', onclick: invite }, x.invite),
       ready && h('a', { class: 'button gold', href: `#g/${id}/new` }, x.newVote)),
     g.stale && h('p', { class: 'notice' }, x.noNet),
-    split([g.polls.length ? lists(g.polls.map((p) => ({ g, p })), false)
-      : upNext(ideas())],
+    split([g.polls.length > 0 && lists(g.polls.map((p) => ({ g, p })), false), upNext(ideas(g))],
     [crowd(g, undefined, h('b', {}, x.people(people.length))), !ready && invitePanel(g), h('div', { class: 'links' }, ready && demos, leave)]))
 }
 

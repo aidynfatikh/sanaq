@@ -1,6 +1,6 @@
 // What this device knows: your account, your groups, and a checked copy of each group's records.
-import { ballotSet, count, identity, isOver, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, Refused, turnKey, type Count, type Identity, type NewPoll } from './ballot'
-import { MIN_VOTES, toSign, type Ballot, type Group, type Member, type Poll, type PollData } from './records'
+import { ballotSet, count, identity, makeBallot, makeMember, makePoll, memberOk, newId, newSeed, pollOk, Refused, turnKey, type Count, type Identity, type NewPoll } from './ballot'
+import { MIN_VOTES, pollId, type Ballot, type Group, type Member, type Poll, type PollData } from './records'
 
 export interface Profile { name: string; seed: string }
 interface Demo { name: string; seed: string }
@@ -92,7 +92,7 @@ export async function sync(id: string): Promise<void> {
     if (raw.get(id) === text && before && !before.offline && !before.stale) return
     raw.set(id, text)
     const members = new Map(g.members.filter((m) => remember(checkedMembers, `${id}:${JSON.stringify(m)}`, () => memberOk(id, m))).map((m) => [m.id, m]))
-    const polls = g.polls.filter((p) => p.group === id && (checkedPolls.get(p.id + p.sig) || (pollOk(p, members) && !!checkedPolls.set(p.id + p.sig, true))))
+    const polls = g.polls.filter((p) => p.group === id && pollId(p) === p.id && (checkedPolls.get(p.id + p.sig) || (pollOk(p, members) && !!checkedPolls.set(p.id + p.sig, true)))) // the id is recomputed every time: it covers everything in the poll
     groups.set(id, { id, name: g.name, members, polls })
     for (const p of polls) if (holdsKey(p)) noteVoters(p)
     const mine = saved.groups.find((x) => x.id === id)
@@ -174,7 +174,8 @@ export function leaveGroup(id: string) {
   save()
 }
 export async function addDemos(group: string, names: string[]) {
-  for (const name of names) {
+  const taken = [...groups.get(group)?.members.values() ?? []].map((m) => m.name.toLowerCase())
+  for (const name of names.filter((n) => !taken.includes(n.toLowerCase()))) {
     const seed = newSeed()
     await api(`groups/${group}/members`, makeMember(identityOf(seed, group), group, name, true))
     saved.demos[group] = [...(saved.demos[group] ?? []), { name, seed }]
@@ -182,12 +183,18 @@ export async function addDemos(group: string, names: string[]) {
     await sync(group)
   }
 }
-export async function startPoll(g: KnownGroup, p: Omit<NewPoll, 'voters'>) {
+/** A community asks each Zcash question once, so that two people voting first at the same moment share one poll. */
+export const askedIn = (g: KnownGroup | undefined, about: { vote: string; question: number }) => g?.polls.find((p) => p.about?.vote === about.vote && p.about.question === about.question)
+export async function startPoll(g: KnownGroup, p: Omit<NewPoll, 'voters'>): Promise<string> {
   await sync(g.id) // whoever joined while the form was open can vote too
+  const old = p.about && askedIn(groups.get(g.id), p.about)
+  if (old) return old.id
   const poll = makePoll(me(g.id)!, g.id, { ...p, voters: [...groups.get(g.id)!.members.keys()] })
-  await api(`groups/${g.id}/polls`, poll)
+  try { await api(`groups/${g.id}/polls`, poll) } catch (e) {
+    if (!(p.about && e instanceof ApiError && e.message === 'already asked')) throw e
+  }
   await sync(g.id)
-  return poll.id
+  return (p.about && askedIn(groups.get(g.id), p.about)?.id) ?? poll.id
 }
 export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id)!) {
   const mine = who.id === me(g.id)?.id, sent = mine ? myVote(p) : undefined
@@ -197,18 +204,15 @@ export async function vote(g: KnownGroup, p: Poll, choice: number, who = me(g.id
   try { await api(`polls/${p.id}/ballots`, ballot) } catch (e) {
     const refused = e instanceof ApiError && e.status < 500
     if (mine && !sent && refused) receipts.drop(p.id)
+    sending.delete(p.id)
     if (!(sent && refused && e.message === 'already voted')) throw e // it had arrived after all
-  } finally { sending.delete(p.id) }
-  await sync(g.id)
-}
-export async function closePoll(g: KnownGroup, p: Poll) {
-  await api(`polls/${p.id}/close`, { sig: me(g.id)!.sign(toSign.close(p.id)) })
-  await sync(g.id)
+  }
+  await sync(g.id) // until the list is fresh, the vote counts as on its way
+  sending.delete(p.id)
 }
 export async function turn(g: KnownGroup, p: Poll, who = me(g.id)!) {
   const { ballots } = await api<PollData>(`polls/${p.id}`)
   const guard = guards.get(p.id), set = ballotSet(ballots), mine = myVote(p)
-  if (p.voters && !isOver(p)) throw new Refused('early')
   // Opening two different sets would reveal the difference between them, so a device only ever opens one.
   if (guard?.opened && guard.opened !== set) throw new Refused('changed')
   if (mine && !ballots.some((b) => b.sig === mine.ballot.sig)) throw new Refused('missing')
@@ -216,13 +220,6 @@ export async function turn(g: KnownGroup, p: Poll, who = me(g.id)!) {
   guards.set(p.id, { seen: guard?.seen ?? p.voted, opened: set })
   await api(`polls/${p.id}/parts`, part)
   await sync(g.id)
-}
-
-/** Once everyone has voted nothing can change, so the device that started the vote closes it. */
-export async function closeFull(id: string) {
-  const g = groups.get(id), mine = me(id)?.id
-  const full = g?.polls.find((p) => !p.closed && p.voters && p.creator === mine && p.voters.length >= MIN_VOTES && p.voters.every((v) => p.voted.includes(v)))
-  if (g && full) await closePoll(g, full).catch((e) => console.warn(e))
 }
 
 // ---- demo members: run by the browser that added them, and always labelled ----

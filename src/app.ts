@@ -1,8 +1,9 @@
 // The app's frame: navigation, language, number formats and small shared pieces.
 import { encode } from 'uqr'
 import { h, icon } from './dom'
-import { LANGS, TEXT, tone, type Lang } from './i18n'
+import { LANGS, TEXT, tone, translated, type Lang } from './i18n'
 import { Refused } from './ballot'
+import type { Poll } from './records'
 import { ApiError, groups, myGroups, profile, toDo } from './store'
 
 let lang: Lang = readLang()
@@ -17,7 +18,9 @@ export const t = () => TEXT[lang]
 export function setLanguage(l: Lang) {
   lang = l
   try { localStorage.setItem('lang', l) } catch { /* storage blocked */ }
+  const typed = () => [...document.querySelectorAll<HTMLInputElement>('main input:not([type=radio])')], before = typed().map((i) => i.value)
   render()
+  typed().forEach((i, n) => { if (before[n]) i.value = before[n] })
 }
 
 let draw = () => {}
@@ -31,6 +34,8 @@ export function percent(share: number) {
   const near = Math.round(share * 1000) / 1000, shown = share < 1 && near === 1 ? 0.999 : share > 0 && near === 0 ? 0.001 : near // 100% and 0% only when exact
   return new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 1 }).format(shown)
 }
+/** A poll's question and options. Zcash questions are shown in the reader's language. */
+export const wordsOf = (p: Poll) => (p.about ? { question: translated(p.question, lang), options: p.options.map((o) => translated(o, lang)) } : p)
 export const usd = (n: number) => `$${num(n)}`
 export function date(seconds: number) {
   const d = new Date(seconds * 1000)
@@ -61,14 +66,14 @@ export function navigation(): Node[] {
   const badge = (n: number) => n > 0 && h('em', { 'aria-label': x.toDo(n) }, String(n))
   const places = [['votes', '#', x.vote], ['polls', '#polls', x.polls], ['groups', '#groups', x.community], ['settings', '#me', x.settings]] as const
   const link = ([key, href, label]: (typeof places)[number]) =>
-    h('a', { class: `item ${key}`, href, 'aria-current': at === key && 'page' }, icon(key), h('span', {}, label), key === 'votes' && badge(total))
+    h('a', { class: `item ${key}`, href, title: label, 'aria-current': at === key && 'page' }, icon(key), h('span', {}, label), key === 'votes' && badge(total))
   return [
     h('aside', { class: 'side' }, brand,
       h('nav', {}, link(places[0]), link(places[1]),
         h('h2', {}, x.groups),
-        ...myGroups().map((g) => h('a', { class: 'item', href: `#g/${g.id}`, 'aria-current': hash === `#g/${g.id}` && 'page' }, avatar(g.id, g.name), h('span', {}, g.name), badge(toDo(groups.get(g.id))))),
-        h('a', { class: 'item', href: '#new', 'aria-current': hash === '#new' && 'page' }, icon('add'), h('span', {}, x.newGroup))),
-      h('a', { class: 'item', href: '#me', 'aria-current': at === 'settings' && 'page' }, avatar(here.name, here.name), h('span', {}, here.name))),
+        ...myGroups().map((g) => h('a', { class: 'item', href: `#g/${g.id}`, title: g.name, 'aria-current': hash === `#g/${g.id}` && 'page' }, avatar(g.id, g.name), h('span', {}, g.name), badge(toDo(groups.get(g.id))))),
+        h('a', { class: 'item', href: '#new', title: x.newGroup, 'aria-current': hash === '#new' && 'page' }, icon('add'), h('span', {}, x.newGroup))),
+      h('a', { class: 'item', href: '#me', title: x.settings, 'aria-current': at === 'settings' && 'page' }, avatar(here.name, here.name), h('span', {}, here.name))),
     h('nav', { class: 'tabbar' }, ...places.map(link)),
   ]
 }
@@ -137,10 +142,17 @@ export async function act(e: Event, action: () => Promise<unknown>) {
     button.after(h('p', { class: 'problem', role: 'alert' }, reason(err)))
   }
   button.disabled = false
+  if (document.activeElement === document.body && !document.querySelector('dialog')) focusTitle() // the button went away with the redraw
+}
+/** Puts the keyboard and screen readers at the start of a new screen. */
+export function focusTitle() {
+  const title = document.querySelector<HTMLElement>('main h1')
+  title?.setAttribute('tabindex', '-1')
+  title?.focus({ preventScroll: true })
 }
 
 /** Every option with its share and amount. `share` is missing for abstentions. */
 export const bars = (options: { label: string; amount: string; share?: number; lead: boolean }[]) =>
   h('ul', { class: 'bars' }, ...options.map((o, i) => h('li', { class: `t-${tone(o.label, i)}${o.lead ? ' lead' : ''}` },
     h('span', {}, o.label), h('span', {}, o.amount), h('b', {}, o.share === undefined ? '–' : percent(o.share)),
-    h('i', { class: 'track', 'aria-hidden': 'true' }, h('i', { style: `width:${(o.share ?? 0) * 100}%` })))))
+    o.share !== undefined && h('i', { class: 'track', 'aria-hidden': 'true' }, h('i', { style: `width:${o.share * 100}%` })))))

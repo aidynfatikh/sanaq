@@ -1,12 +1,15 @@
-import { act, avatar, back, bars, percent, screen, split, stamp, t, timeLeft } from '../app'
-import { tone } from '../i18n'
+import { act, avatar, back, bars, language, percent, screen, split, stamp, t, timeLeft, wordsOf } from '../app'
+import { communitySides } from '../grant'
+import { tone, translated } from '../i18n'
 import { h, icon } from '../dom'
 import { HOLDERS, type Poll } from '../records'
-import { closePoll, fate, me, myVote, resultOf, status, turn, vote, votersOf, type KnownGroup } from '../store'
-import { zcashAnswer } from './checker'
+import { fate, me, myVote, resultOf, status, turn, vote, votersOf, type KnownGroup } from '../store'
+import { realQuestion, zcashAnswer } from './checker'
 import { enter } from './group'
 
 const chosen = new Map<string, number>()
+/** Keeps an answer picked before the poll existed. */
+export const choose = (poll: string, option: number) => { chosen.set(poll, option) }
 const played = new Set<string>()
 
 export function poll(id: string, pid: string, redraw: () => void) {
@@ -15,12 +18,11 @@ export function poll(id: string, pid: string, redraw: () => void) {
   const { g } = found, x = t(), p = g.polls.find((q) => q.id === pid)
   const up = back(`#g/${id}`, g.name)
   if (!p) return screen(up, h('div', { class: 'empty' }, h('p', {}, x.missing)))
-  const s = status(g, p), mine = me(id)?.id
+  const s = status(g, p)
   return screen(up, split([
-    h('article', { class: 'panel card' }, h('div', { class: 'top' }, h('span', {}, when(p)),
-      !p.closed && p.creator === mine && p.voted.length >= 3 && h('button', { type: 'button', class: 'text', onclick: (e: Event) => act(e, () => closePoll(g, p)) }, x.closeNow)),
-    h('h1', {}, p.question), g.stale && h('p', { class: 'problem' }, x.noNet), pollBody(g, p, redraw),
-    p.about && s !== 'done' && h('a', { class: 'text', href: `#check/${p.about.vote}` }, x.fromZcash, ' →')),
+    h('article', { class: 'panel card' }, h('div', { class: 'top' }, h('span', {}, when(p))),
+    h('h1', {}, wordsOf(p).question), g.stale && h('p', { class: 'problem' }, x.noNet), pollBody(g, p, redraw),
+    p.about && s !== 'done' && realQuestion(p, redraw) && h('a', { class: 'text', href: `#check/${p.about.vote}` }, x.fromZcash, ' →')),
   ], [crowd(g, p)]))
 }
 
@@ -41,16 +43,19 @@ export function crowd(g: KnownGroup, p?: Poll, title?: Node) {
 /** Time left, and on a Zcash question, that this poll is the community's own. */
 export const when = (p: Poll) => [p.closed ? t().closed : timeLeft(p.ends), p.about && t().opinion].filter(Boolean).join(' · ')
 
+/** A member's name in a sentence. Demo members are always marked. */
+export const called = (g: KnownGroup, id: string) => { const m = g.members.get(id)!; return id === me(g.id)?.id ? t().you : m.demo ? `${m.name} (${t().demo})` : m.name }
+
 /** What you can do with a poll right now: vote, wait, open the result or read it. */
 export function pollBody(g: KnownGroup, p: Poll, redraw: () => void): HTMLElement {
-  const x = t(), s = status(g, p), mine = me(g.id)?.id ?? '', sent = myVote(p)
-  const names = p.holders.filter((i) => !p.turned.includes(i)).map((i) => (i === mine ? x.you : g.members.get(i)!.name))
+  const x = t(), s = status(g, p), sent = myVote(p)
+  const names = p.holders.filter((i) => !p.turned.includes(i)).map((i) => called(g, i))
   return {
-    vote: () => (sent && !sent.sending ? lost(g, p) : ballot(g, p)),
+    vote: () => (!sent || sent.sending ? ballot(g, p) : g.stale ? h('div', { class: 'body' }, yours(p)) : lost(g, p)),
     voted: () => h('div', { class: 'body' }, yours(p) ?? stamp(true, x.stVoted)),
     open: () => h('div', { class: 'body' }, h('a', { class: 'button gold', href: `#g/${g.id}` }, x.joinAs)),
     late: () => h('div', { class: 'body' }, h('p', {}, x.late)),
-    key: () => h('div', { class: 'body' }, holders(g, p), h('button', { type: 'button', class: 'button gold', onclick: (e: Event) => act(e, () => turn(g, p)) }, x.stKey)),
+    key: () => h('div', { class: 'body' }, holders(g, p), h('button', { type: 'button', class: 'button gold wide', onclick: (e: Event) => act(e, () => turn(g, p)) }, x.stKey)),
     waiting: () => h('div', { class: 'body' }, holders(g, p), h('p', {}, x.waitingFor(names.join(', ')))),
     few: () => h('div', { class: 'body' }, h('p', {}, x.fewText)),
     done: () => result(g, p, redraw),
@@ -60,19 +65,19 @@ export function pollBody(g: KnownGroup, p: Poll, redraw: () => void): HTMLElemen
 /** The three key holders, ticked off as each confirms. */
 const holders = (g: KnownGroup, p: Poll) => h('ul', { class: 'holders' }, ...p.holders.map((i) => {
   const m = g.members.get(i)!, done = p.turned.includes(i)
-  return h('li', { class: done ? 'done' : '' }, avatar(m.id, m.name), done && icon('ok'), h('small', {}, m.name))
+  return h('li', { class: done ? 'done' : '' }, avatar(m.id, m.name), done && icon('ok'), h('small', {}, called(g, i)))
 }))
 
 /** The coin holders' answer to the same Zcash question. Shown only with your own result, so it can't sway anyone. */
 function coinHolders(p: Poll, redraw: () => void) {
   const x = t(), here = location.hash, a = zcashAnswer(p.about!.vote, p.about!.question, () => { if (location.hash === here) redraw() })
+  if ((a.state === 'open' || a.state === 'done') && !realQuestion(p, redraw)) return false
   return h('a', { class: 'sides', href: `#check/${p.about!.vote}` }, h('span', {}, x.coinHolders),
     h('b', {}, { open: x.zcashOpen, checking: x.checking, unknown: '–', done: `${a.label} ${percent(a.share ?? 0)}` }[a.state]), icon(a.state === 'done' ? 'ok' : 'go'))
 }
 
 function ballot(g: KnownGroup, p: Poll) {
-  const mine = me(g.id)?.id
-  return choices(p.question, p.options, chosen.get(p.id), (i) => chosen.set(p.id, i), p.holders.map((i) => (i === mine ? t().you : g.members.get(i)!.name)), (e) => act(e, async () => {
+  return choices(wordsOf(p).question, wordsOf(p).options, chosen.get(p.id), (i) => chosen.set(p.id, i), p.holders.map((i) => called(g, i)), (e) => act(e, async () => {
     await vote(g, p, chosen.get(p.id)!)
     chosen.delete(p.id)
   }))
@@ -92,7 +97,7 @@ function yours(p: Poll, short = false) {
   const x = t(), sent = myVote(p)
   if (!sent) return undefined
   const text = h('b', {}, '••••••')
-  const show = (on: boolean) => () => { text.textContent = on ? p.options[sent.choice] : '••••••' }
+  const show = (on: boolean) => () => { text.textContent = on ? wordsOf(p).options[sent.choice] : '••••••' }
   const key = (on: boolean) => (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); show(on)() } }
   return h('div', { class: 'yours' }, h('button', { type: 'button', class: 'peek', 'aria-live': 'polite', onpointerdown: show(true), onpointerup: show(false), onpointerleave: show(false), onpointercancel: show(false), onblur: show(false), onkeydown: key(true), onkeyup: key(false), oncontextmenu: (e: Event) => e.preventDefault() },
     h('span', {}, x.yourVote), text), !short && h('p', { class: 'fine' }, x.holdToSee))
@@ -105,14 +110,15 @@ const lost = (g: KnownGroup, p: Poll) => h('div', { class: 'body' }, stamp(false
 function result(g: KnownGroup, p: Poll, redraw: () => void) {
   const x = t(), r = resultOf(g, p)
   if (!r) return h('div', { class: 'body' }, h('p', {}, x.checking))
-  const sum = r.totals.reduce((a, b) => a + b, 0), top = Math.max(...r.totals), mine = fate(p, r)
+  const sum = r.totals.reduce((a, b) => a + b, 0), top = Math.max(...r.totals), mine = fate(p, r), zcash = p.about && communitySides(p.options.map((o) => translated(o, 'en')), r.totals)
   const fresh = !played.has(p.id)
   played.add(p.id)
   const own = mine && stamp(mine === 'counted', { counted: x.mineIn, 'left out': x.mineOut, replaced: x.mineOther }[mine])
   return h('div', { class: `body${fresh ? ' fresh' : ''}` },
-    sum > 0 && bars(p.options.map((label, i) => ({ label, amount: x.votes(r.totals[i]), share: r.totals[i] / sum, lead: r.totals[i] === top }))),
+    sum > 0 && bars(wordsOf(p).options.map((label, i) => ({ label, amount: x.votes(r.totals[i]), share: zcash ? zcash.shares[i] : r.totals[i] / sum, lead: zcash ? !zcash.tie && zcash.leads[i] : r.totals[i] === top }))),
+    r.ok && zcash && zcash.sum > 0 && h('p', { class: 'sides own' }, h('span', {}, g.name), h('b', {}, zcash.tie ? x.tie : `${translated(zcash.label, language())} ${percent(zcash.share)}`)),
     r.ok && p.about && coinHolders(p, redraw),
-    r.ok && top === sum && h('p', { class: 'soft' }, x.unanimous(p.options[r.totals.indexOf(top)])),
+    r.ok && top === sum && h('p', { class: 'soft' }, x.unanimous(wordsOf(p).options[r.totals.indexOf(top)])),
     h('div', { class: 'stamps' }, stamp(r.ok, r.ok ? x.good : x.bad), r.ok && own, r.skipped > 0 && stamp(false, x.skipped(r.skipped))),
     r.ok && yours(p, true))
 }

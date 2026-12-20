@@ -243,5 +243,6 @@ export function checkProposal(data: VoteData, id: number, keys = validatorKeys(d
       return { index, ok: false, proofs: 0, encrypted: true }
     }
   })
-  return { id, ok: options.length > 0 && options.every((o) => o.ok), options }
+  // Two published totals for the same option would leave one unchecked.
+  return { id, ok: options.length > 0 && published.size === proposal.options.length && options.every((o) => o.ok), options }
 }

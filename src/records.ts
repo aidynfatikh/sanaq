@@ -3,6 +3,7 @@ import { blake2b } from '@noble/hashes/blake2.js'
 
 export const HOLDERS = 3
 export const MAX_MEMBERS = 100
+/** Running at the same time, per community. */
 export const MAX_POLLS = 100
 /** Fewer votes than this are never opened: the total would give people away. */
 export const MIN_VOTES = 3
@@ -18,7 +19,7 @@ export interface Box { box: string; proof: string }
 export interface Ballot { member: string; boxes: Box[]; sum: string; sig: string }
 export interface Part { member: string; parts: { part: string; proof: string }[]; sig: string }
 /** A vote as the server lists it. Locked votes are only included once it is closed. */
-export interface Poll extends PollDef { closed: boolean; closeSig?: string; voted: string[]; turned: string[] }
+export interface Poll extends PollDef { closed: boolean; voted: string[]; turned: string[] }
 export interface PollData { ballots: Ballot[]; parts: Part[] }
 export interface Group { id: string; name: string; members: Member[]; polls: Poll[] }
 
@@ -34,6 +35,5 @@ export const toSign = {
   member: (group: string, m: Omit<Member, 'sig' | 'proof'>) => line('member', group, m.id, m.name, m.key, m.demo),
   poll: (id: string) => line('start', id),
   ballot: (poll: string, b: Omit<Ballot, 'sig'>) => line('ballot', poll, b.member, b.boxes.map((x) => [x.box, x.proof]), b.sum),
-  close: (poll: string) => line('close', poll),
   part: (poll: string, p: Omit<Part, 'sig'>) => line('part', poll, p.member, p.parts.map((x) => [x.part, x.proof])),
 }
