@@ -41,3 +41,18 @@ export const REHEARSALS = new Set([
   'ed288153b031c804db90b28657ded8f0b08d7ac4ec658021edac62566d3b5001',
   'fd358109dc9d14ed72d7fcad3cdb8dd4c926a57588a2b6d348775e9108381729',
 ])
+
+/**
+ * How Zcash's community panels answered the NU7.1 poll: support and oppose ballots, by the start of the question's title.
+ * Published at https://governance.shieldedlabs.net (read 20 Dec 2026). Sanaq checks the coin holders' side only.
+ */
+export const PANELS_SOURCE = 'https://governance.shieldedlabs.net'
+export const PANELS: Record<string, [name: string, support: number, oppose: number][]> = {
+  '[ZIP] Wind Down Zcash Community Grants': [['ZCAP', 29, 107], ['Zcash Brasil', 4, 12], ['ZecHub', 2, 21], ['Zcash Engineering Caucus', 16, 25], ['Zcash Español', 1, 15]],
+  '[ZIP] Future Dev and Legal Defense Fund': [['ZCAP', 79, 51], ['Zcash Brasil', 12, 5], ['ZecHub', 11, 11], ['Zcash Engineering Caucus', 28, 12], ['Zcash Español', 9, 6]],
+  '[ZIP] Zcash Adoption Pool (ZAP)': [['ZCAP', 65, 61], ['Zcash Brasil', 10, 8], ['ZecHub', 15, 4], ['Zcash Engineering Caucus', 23, 15], ['Zcash Español', 9, 5]],
+  'Maintain ZCG’s existing funding and operations': [['ZCAP', 87, 45], ['Zcash Brasil', 12, 2], ['ZecHub', 20, 2], ['Zcash Engineering Caucus', 20, 18], ['Zcash Español', 13, 1]],
+  'Reduce target block time to 20 seconds': [['ZCAP', 105, 17], ['Zcash Brasil', 16, 2], ['ZecHub', 16, 5], ['Zcash Engineering Caucus', 30, 7], ['Zcash Español', 13, 1]],
+}
+/** The coin holders' ZEC for and against winding down Zcash Community Grants, shown on the landing page. */
+export const WIND_DOWN = { vote: '290ce255ee4c4d63457a55b3e72e07c579e44b6e578438a01c3eaad5c158991e', title: '[ZIP] Wind Down Zcash Community Grants', support: 2123265, oppose: 68347 }

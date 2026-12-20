@@ -1,6 +1,6 @@
 # Sanaq
 
-**Don't trust the vote count. Check it.** Sanaq recounts Zcash's real coinholder votes in your browser, and runs secret votes for your own group. *Sanaq* (санақ) means "count" in Kazakh.
+**Don't trust the vote count. Check it.** Sanaq recounts Zcash's real coinholder votes in your browser, and lets your community vote on Zcash's questions in secret. *Sanaq* (санақ) means "count" in Kazakh.
 
 ![Sanaq recounting a real Zcash grant from its encrypted votes](docs/recount.png)
 
@@ -19,10 +19,12 @@ Category: Governance & Coordination
 
 **Who it's for.** ZEC holders and grant applicants who want to check a result, and communities, clubs and teams that need an honest secret vote. In English, Russian and Kazakh.
 
-**The app.**
+**Two sides of Zcash.** Coin holders vote with their ZEC. Community panels vote one person, one vote, and the two can disagree: in November 2026, 96.9% of the ZEC that took a side supported winding down Zcash Community Grants, but only 21.3% of ZCAP's voters did ([results](https://governance.shieldedlabs.net)). Sanaq gives any community its own panel in a minute.
+
+**The app.** Open the page, enter your name and a community name, and vote on the main screen. No email or password.
 
 - **Read a running vote:** every grant request, its amount, description and links.
-- **Ask your group:** turn any real Zcash question into a private vote in your own group. When your result opens, Zcash's official answer appears next to it.
+- **Vote on Zcash's questions:** the main screen shows the questions coin holders are voting on now, one at a time. The first vote starts the poll for the whole community. You and two other members open the result. The coin holders' answer appears only after that, so it can't sway anyone. These polls are the community's own opinion, not official Zcash votes.
 - **Check a finished vote:** all 37 grant totals in about 5 seconds, plus whether each funding decision follows the rule.
 - **Recount from the encrypted votes:** for the grant that was announced wrong, the app adds up all 3,952 encrypted votes itself.
 - **Vote on anything else:** a question, 2 to 5 options, a deadline, and three members who open the result (the key holders). Members see who has voted, never what they chose.
@@ -85,7 +87,7 @@ To test by hand:
 
 1. Open "Grants, Q3 2026" and wait for "All 37 totals are correct".
 2. Press "Recount one grant from its encrypted votes", then "Recount the votes".
-3. Go back to the front page and press "Try with demo members". Start a vote and cast yours. When everyone has voted, press "Close vote", then "Open result".
+3. Go to the front page, press "Get started", enter a name and press "Try with demo members". Pick an answer and press Vote. When all six have voted, the poll closes by itself. Press "Open result".
 
 To rebuild the file of encrypted votes from the chain (about 4 minutes):
 
@@ -103,6 +105,8 @@ node scripts/collect-votes.ts 2cba66eb16c7581a1692cb0b033785da0131059f645a0d2fb4
 - Clearing the browser deletes the account unless its link was saved.
 - All three key holders are needed. If one disappears, that vote can't be counted. Real Zcash votes avoid this by needing only some of the operators.
 - The server could leave out a group vote. The voter's device then says so, as long as they voted from it. Very small or unanimous votes reveal choices through the total itself; the app says so when everyone chose the same.
+- The community panels' November 2026 results are copied from Shielded Labs' page. Sanaq checks the coin holders' side only.
+- A poll closes early, once everyone has voted, only while the device that started it is open. Otherwise it waits for the deadline.
 - A new name is only used in groups joined later.
 - There is no limit yet on how many groups one visitor can create.
 - Question titles come from the vote servers. They are compared between servers but not proven.

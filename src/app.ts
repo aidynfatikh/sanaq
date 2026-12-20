@@ -1,7 +1,7 @@
 // The app's frame: navigation, language, number formats and small shared pieces.
 import { encode } from 'uqr'
 import { h, icon } from './dom'
-import { LANGS, TEXT, type Lang } from './i18n'
+import { LANGS, TEXT, tone, type Lang } from './i18n'
 import { Refused } from './ballot'
 import { ApiError, groups, myGroups, profile, toDo } from './store'
 
@@ -44,30 +44,40 @@ export function timeLeft(ends: number) {
 const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) % 6
 export const avatar = (id: string, name: string) => h('span', { class: `avatar c${hue(id)}`, 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() ?? '?')
 
-/** The sidebar, and the same places as a bar at the bottom on phones. */
+/** Without an account there is only a bar at the top. With one: a sidebar, and the same places at the bottom on phones. */
 export function navigation(): Node[] {
   const x = t(), hash = location.hash, here = profile()
   document.documentElement.lang = lang
+  document.getElementById('app')!.className = here ? '' : 'guest'
+  const brand = h('a', { class: 'brand', href: '#' }, h('img', { src: '/icon.svg', alt: '', width: 26, height: 26 }), 'Sanaq')
+  if (!here) {
+    document.title = 'Sanaq'
+    return [h('header', { class: 'topbar' }, brand, h('div', { class: 'langs' }, ...(Object.keys(LANGS) as Lang[]).map((l) =>
+      h('button', { type: 'button', lang: l, 'aria-pressed': String(l === lang), 'aria-label': LANGS[l], onclick: () => setLanguage(l) }, l.toUpperCase()))))]
+  }
   const total = myGroups().reduce((n, g) => n + toDo(groups.get(g.id)), 0)
   document.title = total ? `(${total}) Sanaq` : 'Sanaq'
-  const at = /^#?$/.test(hash) ? 'votes' : /^#(zcash|check)/.test(hash) ? 'zcash' : /^#(me|restore)/.test(hash) ? 'settings' : 'groups'
+  const at = /^#?$|^#vote/.test(hash) ? 'votes' : /^#(polls|zcash|check)|^#g\/\w+\/\w/.test(hash) ? 'polls' : /^#(me|restore)/.test(hash) ? 'settings' : 'groups'
   const badge = (n: number) => n > 0 && h('em', { 'aria-label': x.toDo(n) }, String(n))
-  const places = [['votes', '#', x.votesTitle], ['groups', '#groups', x.groups], ['zcash', '#zcash', x.zcash], ['settings', '#me', x.settings]] as const
-  const link = ([key, href, label]: (typeof places)[number], current: boolean) =>
-    h('a', { class: `item ${key}`, href, 'aria-current': current && 'page' }, icon(key), h('span', {}, label), key === 'votes' && badge(total))
+  const places = [['votes', '#', x.vote], ['polls', '#polls', x.polls], ['groups', '#groups', x.community], ['settings', '#me', x.settings]] as const
+  const link = ([key, href, label]: (typeof places)[number]) =>
+    h('a', { class: `item ${key}`, href, 'aria-current': at === key && 'page' }, icon(key), h('span', {}, label), key === 'votes' && badge(total))
   return [
-    h('aside', { class: 'side' },
-      h('a', { class: 'brand', href: '#' }, h('img', { src: '/icon.svg', alt: '', width: 26, height: 26 }), 'Sanaq'),
-      h('nav', {}, link(places[0], at === 'votes'), link(places[2], at === 'zcash'),
+    h('aside', { class: 'side' }, brand,
+      h('nav', {}, link(places[0]), link(places[1]),
         h('h2', {}, x.groups),
-        ...myGroups().map((g) => h('a', { class: 'item', href: `#g/${g.id}`, 'aria-current': hash.startsWith(`#g/${g.id}`) && 'page' }, avatar(g.id, g.name), h('span', {}, g.name), badge(toDo(groups.get(g.id))))),
+        ...myGroups().map((g) => h('a', { class: 'item', href: `#g/${g.id}`, 'aria-current': hash === `#g/${g.id}` && 'page' }, avatar(g.id, g.name), h('span', {}, g.name), badge(toDo(groups.get(g.id))))),
         h('a', { class: 'item', href: '#new', 'aria-current': hash === '#new' && 'page' }, icon('add'), h('span', {}, x.newGroup))),
-      h('a', { class: 'item', href: '#me', 'aria-current': at === 'settings' && 'page' }, here ? avatar(here.name, here.name) : icon('settings'), h('span', {}, here?.name ?? x.settings))),
-    h('nav', { class: 'tabbar' }, ...places.map((p) => link(p[0] === 'zcash' ? ['zcash', p[1], 'Zcash'] : p, at === p[0]))),
+      h('a', { class: 'item', href: '#me', 'aria-current': at === 'settings' && 'page' }, avatar(here.name, here.name), h('span', {}, here.name))),
+    h('nav', { class: 'tabbar' }, ...places.map(link)),
   ]
 }
 
 export const screen = (...content: (Node | false | undefined)[]): Node[] => [...navigation(), h('main', {}, ...content)]
+
+/** Two columns on wide screens, one on phones. */
+export const split = (left: (Node | false | undefined)[], right: (Node | false | undefined)[], kind = '') =>
+  h('div', { class: `split ${kind}` }, h('div', { class: 'col' }, ...left), h('div', { class: 'col rail' }, ...right))
 
 export const back = (href: string, label: string) => h('a', { class: 'back', href }, '← ', label)
 export const header = (title: string, ...actions: (Node | false | undefined)[]) =>
@@ -131,6 +141,6 @@ export async function act(e: Event, action: () => Promise<unknown>) {
 
 /** Every option with its share and amount. `share` is missing for abstentions. */
 export const bars = (options: { label: string; amount: string; share?: number; lead: boolean }[]) =>
-  h('ul', { class: 'bars' }, ...options.map((o) => h('li', { class: o.lead ? 'lead' : '' },
+  h('ul', { class: 'bars' }, ...options.map((o, i) => h('li', { class: `t-${tone(o.label, i)}${o.lead ? ' lead' : ''}` },
     h('span', {}, o.label), h('span', {}, o.amount), h('b', {}, o.share === undefined ? '–' : percent(o.share)),
     h('i', { class: 'track', 'aria-hidden': 'true' }, h('i', { style: `width:${(o.share ?? 0) * 100}%` })))))

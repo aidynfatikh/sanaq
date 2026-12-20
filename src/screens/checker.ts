@@ -1,13 +1,12 @@
 // Zcash's own coinholder votes: the running ones to read and discuss, the finished ones checked on this device.
 import { listNewVotes } from '../api'
-import { back, bars, date, header, language, num, openDialog, percent, qr, render, screen, stamp, t, usd } from '../app'
+import { back, bars, date, language, num, percent, qr, render, screen, split, stamp, t, usd } from '../app'
 import { forget, verdict, watch, type Check } from '../check'
 import { h, icon } from '../dom'
 import { about, funded, parseGrant, sides, UNITS_PER_ZEC, type Proposal } from '../grant'
-import { chainText } from '../i18n'
-import { ANNOUNCED, FINISHED, RECOUNTS, type OpenVote, type Vote } from '../known'
+import { chainText, tone } from '../i18n'
+import { ANNOUNCED, FINISHED, PANELS, PANELS_SOURCE, RECOUNTS, type OpenVote, type Vote } from '../known'
 import { recount, type Recount } from '../recount'
-import { ask } from './group'
 
 let finished: Vote[] = FINISHED
 let open: OpenVote[] = []
@@ -19,26 +18,49 @@ listNewVotes().then((found) => {
   open = found.open.sort((a, b) => a.title.localeCompare(b.title))
 }).catch(() => { /* the built-in list still works; checking shows its own error */ }).finally(() => {
   listed = true
-  if (/^#?(zcash|check\/.*|g\/\w+\/\w{32})?$/.test(location.hash)) render()
+  const strip = document.querySelector('.ticker')
+  if (strip) return strip.replaceWith(ticker()) // the page around it may be a form being typed in
+  if (/^#?(zcash|polls|check\/.*|vote\/.*|g\/\w+(\/\w{32})?)?$/.test(location.hash) && !document.querySelector('main .steady')) render()
 })
+
+/** The questions being voted on now, gliding by. */
+export function ticker() {
+  const some = runningQuestions().slice(0, 14)
+  const items = (copy: boolean) => h('ul', { 'aria-hidden': copy && 'true' }, ...some.map((r) => { const w = wording(r.q); return h('li', {}, h('a', { href: `#check/${r.vote}`, tabindex: copy && '-1' }, h('b', {}, w.title), w.usd > 0 && h('span', {}, usd(w.usd)))) }))
+  return h('div', { class: 'ticker' }, some.length > 0 && h('div', {}, items(false), items(true)))
+}
 
 const row = (v: Vote, when: string) => h('li', {}, h('a', { class: 'row', href: `#check/${v.id}` },
   h('span', { class: 'what' }, h('b', {}, name(v.title)), h('small', {}, `${t().questions(v.count)} · ${when}`)), icon('go')))
 const running = () => open.map((v) => row(v, t().until(date(v.end))))
 const past = () => finished.map((v) => row(v, date(v.end)))
 
-export function zcash() {
+/** The coin holders' votes, running and finished, as sections of the polls page. */
+export function zcash(): [Node | false, Node] {
   const x = t()
-  return screen(header(x.zcash),
-    open.length > 0 && h('section', {}, h('h2', {}, x.inProgress), h('ul', { class: 'rows' }, ...running())),
-    h('section', {}, open.length > 0 && h('h2', {}, x.finished), h('ul', { class: 'rows' }, ...past())))
+  return [
+    open.length > 0 && h('section', { class: 'panel list now' }, h('h2', {}, x.holdersNow), h('ul', {}, ...running())),
+    h('section', { class: 'panel list' }, h('h2', {}, x.holdersPast), h('ul', {}, ...past())),
+  ]
 }
-/** The same votes on the front page: what is running, and the latest grants to check. */
-export function zcashNow() {
-  const x = t(), grants = finished.find((v) => ANNOUNCED[v.id])!
-  return h('section', {}, h('h2', {}, x.zcash), h('ul', { class: 'rows' }, ...running(), row(grants, x.checkIt(date(grants.end)))),
-    h('div', { class: 'links' }, h('a', { class: 'text', href: '#zcash' }, x.allZcash)))
+
+export type Question = OpenVote['questions'][number]
+/** Every question coin holders are voting on now, biggest grants first. */
+export const runningQuestions = () => open.flatMap((v) => v.questions.map((q) => ({ vote: v.id, end: v.end, q }))).sort((a, b) => bySize(a.q, b.q))
+export const isListed = () => listed
+/** One question of a running or finished vote. Undefined while it loads, or if there is none. */
+export function findQuestion(vote: string, id: number, changed: () => void): { vote: string; end: number; q: Question } | undefined {
+  const now = runningQuestions().find((r) => r.vote === vote && r.q.id === id), was = finished.find((v) => v.id === vote)
+  if (now || !was) return now
+  const check = watch(vote, () => { if (check.data) changed() }), q = check.data?.summary.proposals.find((p) => p.id === id)
+  return q && { vote, end: was.end, q }
 }
+/** A question in the reader's language: its short title, and its answers. */
+export function wording(q: Question) {
+  const grant = parseGrant(q.title)
+  return { title: grant.usd ? grant.name : name(q.title), usd: grant.usd, ask: (grant.usd ? t().fund(grant.name, usd(grant.usd)) : name(q.title)).slice(0, 140), options: q.options.map((o) => name(o.label)) }
+}
+export const canAsk = (q: Question) => { const { options } = wording(q); return options.length >= 2 && options.length <= 5 && options.every((o) => o.length <= 60) }
 
 /** Zcash's own answer to one question, once this device has checked the vote. */
 export function zcashAnswer(vote: string, question: number, changed: () => void): { title: string; state: 'open' | 'checking' | 'unknown' | 'done'; label?: string; share?: number } {
@@ -54,18 +76,15 @@ export function zcashAnswer(vote: string, question: number, changed: () => void)
   return { title: title(p.title), state: 'done', label: name(label), share }
 }
 
-/** What a question is about, with links and a way to bring it to your own group. */
-function details(vote: string, p: { id: number; title: string; description?: string; forum_url?: string; options: { label: string }[] }) {
+/** What a question is about, with links, and a way to vote on it with your community. */
+export function details(vote: string, p: Question, voting = true) {
   const x = t(), { text, github, forum } = about(p), grant = parseGrant(p.title), short = grant.usd ? grant.name : name(p.title)
-  const options = p.options.map((o) => name(o.label))
   const link = (href: string, label: string) => h('a', { class: 'text', href, target: '_blank', rel: 'noopener noreferrer' }, label, ' ↗')
   return [
-    !grant.usd && short !== p.title && h('p', { class: 'soft' }, p.title),
+    !grant.usd && short !== p.title && language() !== 'en' && h('p', { class: 'soft' }, p.title),
     text && h('p', {}, text),
     h('div', { class: 'links' },
-      options.length <= 5 && options.every((o) => o.length <= 60) && h('button', { type: 'button', class: 'button quiet', onclick: () => ask({
-        question: (grant.usd ? x.fund(grant.name, usd(grant.usd)) : short).slice(0, 140), options, about: { vote, question: p.id },
-      }) }, x.askGroup),
+      voting && canAsk(p) && h('a', { class: 'button quiet', href: `#vote/${vote}/${p.id}` }, x.askGroup),
       h('span', { class: 'actions' }, forum && link(forum, x.forum), github && link(github, x.application))),
   ]
 }
@@ -75,11 +94,24 @@ function question(vote: string, p: Proposal) {
   const title = grant.usd ? grant.name : name(p.title), recounted = RECOUNTS[vote]?.question === p.id
   return h('details', { 'data-q': p.id, 'data-find': `${title} ${p.title}`.toLowerCase() },
     h('summary', { class: 'row' }, h('span', { class: 'what' }, h('b', {}, title), grant.usd > 0 && h('small', {}, [usd(grant.usd), pays !== undefined && (pays ? x.funded : x.notFunded)].filter(Boolean).join(' · '))),
-      h('span', { class: 'won' }, h('b', {}, name(label)), h('span', {}, percent(share))), h('span', { class: 'mark' })),
+      h('span', { class: 'won' }, h('b', { class: `pill t-${tone(label, 4)}` }, name(label)), h('span', {}, percent(share))), h('span', { class: 'mark' })),
     h('div', { class: 'more' },
       bars(p.options.map((o) => ({ label: name(o.label), amount: `${num((o.total_value ?? 0) / UNITS_PER_ZEC)} ZEC`, share: /^abstain/i.test(o.label) ? undefined : sum ? (o.total_value ?? 0) / sum : 0, lead: o.label === label || (label === 'Reject' && /^reject\b/i.test(o.label)) }))),
+      PANELS[p.title] && panels(p),
       recounted && recounting(vote, p.id),
       ...details(vote, p)))
+}
+
+/** How each side leans, abstentions left out. Coin holders weigh by ZEC; a community counts one vote per member. */
+export const leaning = (list: { name: string; support: number; oppose: number; you?: boolean }[]) => h('ul', { class: 'leaning' }, ...list.map((s) => {
+  const share = s.support / (s.support + s.oppose)
+  return h('li', { class: s.you ? 'you' : '' }, h('span', {}, s.name), h('i', { 'aria-hidden': 'true' }, !s.you && h('i', { style: `width:${share * 100}%` })), h('b', {}, s.you ? '?' : percent(share)))
+}))
+function panels(p: Proposal) {
+  const x = t()
+  return h('div', { class: 'notice recount' }, h('b', {}, x.whoSupports),
+    leaning(PANELS[p.title].map(([name, support, oppose]) => ({ name, support, oppose }))),
+    h('p', { class: 'fine' }, x.panelsNote, ' ', h('a', { class: 'link', href: PANELS_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, 'Shielded Labs ↗')))
 }
 
 // ---- recounting one question from its encrypted votes ----
@@ -114,7 +146,10 @@ function recounting(vote: string, id: number) {
   return box
 }
 
-const onPhone = () => h('button', { type: 'button', class: 'button quiet phone', onclick: () => openDialog(t().onPhone, h('p', { class: 'soft' }, t().onPhoneText), h('div', { class: 'qrbox' }, qr(location.href))) }, t().onPhone)
+/** The same check, done again by your phone. Wide screens only. */
+const onPhone = () => h('section', { class: 'panel phone' }, h('div', { class: 'qrbox' }, qr(location.href)), h('b', {}, t().onPhone))
+/** A vote's name, size and date at the top of the side column. */
+const heading = (v: Vote, ...more: (Node | false | undefined)[]) => h('section', { class: 'panel' }, h('div', {}, h('h1', {}, name(v.title)), h('p', { class: 'soft' }, [t().questions(v.count), v.end * 1000 > Date.now() ? t().until(date(v.end)) : date(v.end)].join(' · '))), ...more)
 
 /** Grants by amount, and a search box when there are many. */
 function listing(questions: HTMLElement[]) {
@@ -131,18 +166,18 @@ const bySize = (a: { id: number; title: string }, b: { id: number; title: string
 /** A vote that is still running: nothing to check yet, but everything to read and discuss. */
 function openVote(v: OpenVote) {
   const x = t(), sum = v.questions.reduce((n, q) => n + parseGrant(q.title).usd, 0)
-  return screen(back('#zcash', x.zcash), header(name(v.title)), h('p', { class: 'meta' }, [x.questions(v.count), sum > 0 && x.requested(usd(Math.round(sum))), x.until(date(v.end))].filter(Boolean).join(' · ')),
-    h('div', { class: 'panel steady' }, h('p', {}, x.openNote), h('div', { class: 'stamps' }, stamp(v.signers.length > 0, v.signers.length ? x.signed(v.signers.join(', ')) : x.unsigned))),
+  return screen(back('#polls', x.polls), split([
     ...listing([...v.questions].sort(bySize).map((q) => {
       const grant = parseGrant(q.title), title = grant.usd ? grant.name : name(q.title)
       return h('details', { 'data-find': `${title} ${q.title}`.toLowerCase() },
         h('summary', { class: 'row' }, h('span', { class: 'what' }, h('b', {}, title)), grant.usd > 0 && h('span', { class: 'tag' }, usd(grant.usd)), icon('down')),
         h('div', { class: 'more' }, ...details(v.id, q)))
-    })))
+    })),
+  ], [heading(v, sum > 0 && h('p', { class: 'big steady' }, usd(Math.round(sum))), stamp(v.signers.length > 0, v.signers.length ? x.signed(v.signers.join(', ')) : x.unsigned), h('p', { class: 'fine' }, x.openNote))], 'first'))
 }
 
 export function checker(id: string) {
-  const x = t(), vote = finished.find((v) => v.id === id), up = back('#zcash', x.zcash)
+  const x = t(), vote = finished.find((v) => v.id === id), up = back('#polls', x.polls)
   if (!vote) {
     const running = open.find((v) => v.id === id)
     return running ? openVote(running) : screen(up, h('div', { class: 'empty' }, h('p', {}, listed ? x.missing : x.loading)))
@@ -155,13 +190,11 @@ export function checker(id: string) {
     else settle(id, check)
   })
   drawn = !!check.data
-  const head = header(name(vote.title), onPhone()), meta = h('p', { class: 'meta' }, `${x.questions(vote.count)} · ${date(vote.end)}`)
-  if (check.state === 'error') return screen(up, head, meta, h('div', { class: 'empty' }, h('p', { role: 'alert' }, x.offline), h('button', { type: 'button', class: 'button quiet', onclick: () => { forget(id); render() } }, x.retry)))
+  if (check.state === 'error') return screen(up, heading(vote), h('div', { class: 'empty' }, h('p', { role: 'alert' }, x.offline), h('button', { type: 'button', class: 'button quiet', onclick: () => { forget(id); render() } }, x.retry)))
   const rows = [...check.data?.summary.proposals ?? []].sort(bySize).map((p) => question(id, p))
   queueMicrotask(() => settle(id, check))
   const grants = check.data?.summary.proposals.some((p) => funded(p) !== undefined)
-  return screen(up, head, meta, h('div', { class: 'panel checks', role: 'status' }), ...listing(rows),
-    h('p', { class: 'fine' }, grants && `${x.rule} `, x.limits))
+  return screen(up, split(listing(rows), [heading(vote, h('div', { class: 'checks', role: 'status' }), h('p', { class: 'fine' }, grants && `${x.rule} `, x.limits)), onPhone()], 'first'))
 }
 
 const opened = (id: number) => document.querySelector<HTMLDetailsElement>(`details[data-q="${id}"]`)
@@ -190,11 +223,11 @@ function settle(id: string, check: Check) {
     stamp(proofsOk, x.proofs(turned, operators)),
     stamp(answered > 0 && same === answered, x.servers(same, answered)),
     stamp(signed, signed ? x.signed(check.signers.join(', ')) : x.unsigned)),
-    pick && h('button', { type: 'button', class: 'text', onclick: () => {
+    ...pick ? [h('button', { type: 'button', class: 'button gold wide', onclick: () => {
       const el = opened(pick.question)
       if (!el) return
       el.hidden = false
       el.open = true
       el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
-    } }, x.recountOne, ' ↓'))
+    } }, x.recountOne, ' ↓')] : [])
 }

@@ -4,7 +4,7 @@ import { MIN_VOTES, toSign, type Ballot, type Group, type Member, type Poll, typ
 
 export interface Profile { name: string; seed: string }
 interface Demo { name: string; seed: string }
-interface Saved { profile?: Profile; groups: { id: string; name: string }[]; demos: Record<string, Demo[]> }
+interface Saved { profile?: Profile; groups: { id: string; name: string }[]; demos: Record<string, Demo[]>; current?: string }
 
 export class ApiError extends Error { constructor(public status: number, message: string) { super(message) } }
 
@@ -31,6 +31,9 @@ export const onChange = (fn: () => void) => { changed = fn }
 
 export const profile = () => saved.profile
 export const myGroups = () => saved.groups
+/** The community the main screen votes in. */
+export const currentGroup = () => (saved.groups.find((g) => g.id === saved.current) ?? saved.groups[0])?.id
+export function setCurrent(id: string) { saved.current = id; save() }
 export function setName(name: string) {
   saved.profile = { seed: saved.profile?.seed ?? newSeed(), name }
   save()
@@ -157,6 +160,7 @@ export async function createGroup(name: string): Promise<string> {
 }
 async function addGroup(id: string, name: string) {
   saved.groups = [...saved.groups.filter((g) => g.id !== id), { id, name }]
+  saved.current = id
   save()
   await sync(id)
   return id
@@ -212,6 +216,13 @@ export async function turn(g: KnownGroup, p: Poll, who = me(g.id)!) {
   guards.set(p.id, { seen: guard?.seen ?? p.voted, opened: set })
   await api(`polls/${p.id}/parts`, part)
   await sync(g.id)
+}
+
+/** Once everyone has voted nothing can change, so the device that started the vote closes it. */
+export async function closeFull(id: string) {
+  const g = groups.get(id), mine = me(id)?.id
+  const full = g?.polls.find((p) => !p.closed && p.voters && p.creator === mine && p.voters.length >= MIN_VOTES && p.voters.every((v) => p.voted.includes(v)))
+  if (g && full) await closePoll(g, full).catch((e) => console.warn(e))
 }
 
 // ---- demo members: run by the browser that added them, and always labelled ----

@@ -2,31 +2,33 @@ import '@fontsource-variable/onest/wght.css'
 import './style.css'
 import { back, navigation, onRender, render, screen, t } from './app'
 import { h } from './dom'
-import { newGroup, restore, settings } from './screens/account'
-import { checker, zcash } from './screens/checker'
+import { landing, restore, settings, start } from './screens/account'
+import { checker } from './screens/checker'
 import { group, groupList, newPoll } from './screens/group'
 import { poll } from './screens/poll'
-import { votes } from './screens/votes'
-import { demoStep, me, myGroups, onChange, sync } from './store'
+import { main } from './screens/vote'
+import { polls } from './screens/votes'
+import { closeFull, demoStep, me, myGroups, onChange, profile, currentGroup, sync } from './store'
 
 const ID = /^[0-9a-f]{32}$/
 
 function view(): Node[] {
   const [page, id = '', extra = ''] = location.hash.slice(1).split('/')
   if (page === 'g' && ID.test(id)) return extra === 'new' ? newPoll(id, render) : ID.test(extra) ? poll(id, extra, render) : group(id)
-  if (page === 'new') return newGroup()
+  if (page === 'new' || page === 'start') return start()
   if (page === 'groups') return groupList()
   if (page === 'me') return settings()
   if (page === 'restore') return restore(id)
-  if (page === 'zcash') return zcash()
+  if (page === 'polls' || page === 'zcash') return polls()
+  if (page === 'vote') return profile() ? main(id, Number(extra)) : start()
   if (page === 'check') return checker(id)
-  return page ? screen(back('#', t().votesTitle), h('div', { class: 'empty' }, h('p', {}, t().badLink))) : votes()
+  return page ? screen(back('#', t().home), h('div', { class: 'empty' }, h('p', {}, t().badLink))) : profile() ? main() : landing()
 }
 
 const app = document.getElementById('app')!
 onRender(() => app.replaceChildren(...view()))
 
-const current = () => /^#g\/([0-9a-f]{32})/.exec(location.hash)?.[1]
+const current = () => /^#g\/([0-9a-f]{32})/.exec(location.hash)?.[1] ?? (/^#?$|^#(vote|polls)/.test(location.hash) ? currentGroup() : undefined)
 /** Pages that group news must not redraw: ones being typed in, and Zcash votes, which update themselves. */
 const steady = () => !!app.querySelector('main form, main .checks, main .steady')
 
@@ -40,9 +42,8 @@ function focusPath(): number[] | undefined {
 }
 function refresh() {
   if (steady()) {
-    const [side, bar] = navigation() as Element[]
-    app.querySelector('.side')!.replaceWith(side)
-    app.querySelector('.tabbar')!.replaceWith(bar)
+    if (app.classList.contains('guest') === !!profile()) return // signing up right now: the form redraws the page itself
+    navigation().forEach((part, i) => app.children[i].replaceWith(part))
     return
   }
   const path = focusPath(), was = document.activeElement?.tagName
@@ -71,7 +72,7 @@ for (const e of ['pointerdown', 'keydown', 'hashchange', 'visibilitychange']) ad
 async function tick() {
   if (!document.hidden) {
     const id = current()
-    if (id) { await sync(id); if (me(id)) await demoStep(id) }
+    if (id) { await sync(id); if (me(id)) { await demoStep(id); await closeFull(id) } }
     if (beat++ % 12 === 0) for (const g of myGroups()) if (g.id !== id) await sync(g.id)
   }
   setTimeout(tick, Date.now() - active < 180_000 ? 1600 : 8000)
